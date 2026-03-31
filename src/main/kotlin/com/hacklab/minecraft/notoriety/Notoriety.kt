@@ -477,17 +477,22 @@ class Notoriety : JavaPlugin() {
     }
 
     private fun startScheduledTasks() {
-        // 1時間ごとの定期処理
+        // 1時間ごとの定期処理（Fame減少）
+        server.scheduler.runTaskTimer(this, Runnable {
+            playerManager.getOnlinePlayers().forEach { data ->
+                // Fame減少
+                data.addFame(-1)
+            }
+        }, 72000L, 72000L)  // 1時間 = 72000 ticks
+
+        // 1分ごとのAlignment回復（0に向かって+1/分）
         server.scheduler.runTaskTimer(this, Runnable {
             playerManager.getOnlinePlayers().forEach { data ->
                 val oldColor = data.getNameColor()
 
-                // Fame減少
-                data.addFame(-1)
-
-                // Alignment回復（0に向かって+10/時間）
+                // Alignment回復（0に向かって+1/分）
                 // 赤プレイヤーはAlignmentが0になるとPKCount -1、Alignment -1000にリセット
-                val stateChanged = data.decayAlignment(10)
+                val stateChanged = data.decayAlignment(1)
 
                 // 状態変化チェック
                 val newColor = data.getNameColor()
@@ -502,7 +507,7 @@ class Notoriety : JavaPlugin() {
                     notorietyService.updateDisplay(it)
                 }
             }
-        }, 72000L, 72000L)  // 1時間 = 72000 ticks
+        }, 1200L, 1200L)  // 1分 = 1200 ticks
 
         // 毎秒クリーンアップタスク（統合）
         server.scheduler.runTaskTimer(this, Runnable {
