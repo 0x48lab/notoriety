@@ -50,6 +50,12 @@ indirect-pk:
     piston: false  # P3: Future implementation
     water: false   # P3: Future implementation
 
+# Command charges (cost in gold to use each command, 0 = free)
+command-charges:
+  ec: 5              # /ec - Open Ender Chest remotely
+  inspect: 5         # /noty inspect - Inspection mode/stick
+  guild-home: 5      # /guild home - Teleport to guild base/sigil
+
 # Database configuration
 database:
   # Database type: sqlite or mysql

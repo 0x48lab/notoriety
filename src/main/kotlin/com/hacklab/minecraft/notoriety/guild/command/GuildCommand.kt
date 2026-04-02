@@ -44,6 +44,8 @@ class GuildCommand(
         registerSubCommand(GuildTransferCommand(guildService))
         registerSubCommand(GuildDissolveCommand(guildService))
         registerSubCommand(GuildColorCommand(guildService))
+        registerSubCommand(GuildApplyCommand(guildService))
+        registerSubCommand(GuildApplicationsCommand(guildService))
         registerSubCommand(GuildHelpCommand(subCommands))
     }
 

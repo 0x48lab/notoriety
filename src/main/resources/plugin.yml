@@ -49,6 +49,11 @@ commands:
     usage: /<command> <message>
     aliases:
       - reply
+  enderchest:
+    description: Open your Ender Chest remotely
+    usage: /enderchest
+    aliases:
+      - ec
 
 permissions:
   notoriety.admin:

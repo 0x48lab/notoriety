@@ -145,6 +145,16 @@ class ConfigManager(private val plugin: JavaPlugin) {
     fun isWaterTrackingEnabled(): Boolean =
         config.getBoolean("indirect-pk.tracking.water", false)
 
+    // === Command Charge Settings ===
+
+    /**
+     * Get the charge amount for a specific command.
+     * @param commandKey Command identifier (e.g., "ec", "inspect", "guild-home")
+     * @return Charge amount in gold, 0.0 if not configured
+     */
+    fun getCommandCharge(commandKey: String): Double =
+        config.getDouble("command-charges.$commandKey", 0.0)
+
     init {
         plugin.saveDefaultConfig()
     }

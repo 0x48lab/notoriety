@@ -429,6 +429,12 @@ zone:
     /noty zone info <name> - Zone details
     /noty zone tool - Get zone tool
 
+# Command charge messages
+charge:
+  paid: "Paid %s gold (Balance: %s gold)"
+  insufficient: "Insufficient funds (Required: %s gold, Balance: %s gold)"
+  economy_unavailable: "Economy system is not available"
+
 # Admin messages
 admin:
   gray_list_title: "=== Gray Players (%d) ==="

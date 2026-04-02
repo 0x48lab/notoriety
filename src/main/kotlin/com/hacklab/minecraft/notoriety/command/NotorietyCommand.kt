@@ -22,7 +22,7 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
             "trust" to TrustCommand(plugin),
             "abandon" to AbandonCommand(plugin.ownershipService),
             "admin" to AdminCommand(plugin),
-            "inspect" to InspectCommand(plugin.inspectService, plugin.inspectionStick, plugin.i18nManager),
+            "inspect" to InspectCommand(plugin.inspectService, plugin.inspectionStick, plugin.i18nManager, plugin.commandChargeService),
             "locale" to LocaleCommand(plugin),
             "guild" to GuildCommandWrapper(plugin),
             "chat" to ChatCommandWrapper(plugin.chatService),

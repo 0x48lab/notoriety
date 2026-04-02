@@ -30,7 +30,8 @@ class GuildCommandWrapper(private val plugin: Notoriety) : SubCommand {
             territoryService = plugin.territoryService,
             guildService = plugin.guildService,
             guildBaseService = plugin.guildBaseService,
-            i18n = plugin.i18nManager
+            i18n = plugin.i18nManager,
+            chargeService = plugin.commandChargeService
         ))
         command.addSubCommand(GuildSigilCommand(
             sigilService = plugin.sigilService,

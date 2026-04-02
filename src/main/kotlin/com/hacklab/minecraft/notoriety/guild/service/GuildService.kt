@@ -81,6 +81,7 @@ interface GuildService {
     fun getPendingApplications(guildId: Long): List<GuildApplication>
     fun getPlayerApplications(playerUuid: UUID): List<GuildApplication>
     fun hasApplication(guildId: Long, playerUuid: UUID): Boolean
+    fun findApplicationByGuildAndApplicant(guildId: Long, applicantUuid: UUID): GuildApplication?
     fun cleanupExpiredApplications()
 
     // === 信頼システム統合 ===

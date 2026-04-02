@@ -1,5 +1,6 @@
 package com.hacklab.minecraft.notoriety.territory.command
 
+import com.hacklab.minecraft.notoriety.charge.CommandChargeService
 import com.hacklab.minecraft.notoriety.core.i18n.I18nManager
 import com.hacklab.minecraft.notoriety.guild.command.GuildSubCommand
 import com.hacklab.minecraft.notoriety.guild.service.GuildService
@@ -25,7 +26,8 @@ class GuildHomeCommand(
     private val territoryService: TerritoryService,
     private val guildService: GuildService,
     private val guildBaseService: GuildBaseService,
-    private val i18n: I18nManager
+    private val i18n: I18nManager,
+    private val chargeService: CommandChargeService
 ) : GuildSubCommand {
 
     companion object {
@@ -84,6 +86,8 @@ class GuildHomeCommand(
     }
 
     private fun teleportToBase(player: Player, guildId: Long): Boolean {
+        if (!chargeService.charge(player, "guild-home")) return true
+
         val uuid = player.uniqueId
         val result = guildBaseService.teleportToBase(player, guildId)
 
@@ -114,6 +118,8 @@ class GuildHomeCommand(
     }
 
     private fun teleportToSigil(player: Player, guildId: Long, sigilName: String): Boolean {
+        if (!chargeService.charge(player, "guild-home")) return true
+
         val uuid = player.uniqueId
 
         val result = sigilService.teleportToSigilByName(player, guildId, sigilName)

@@ -5,6 +5,8 @@ import com.hacklab.minecraft.notoriety.achievement.repository.AchievementReposit
 import com.hacklab.minecraft.notoriety.achievement.service.AchievementService
 import com.hacklab.minecraft.notoriety.achievement.service.AchievementServiceImpl
 import com.hacklab.minecraft.notoriety.bounty.BountyService
+import com.hacklab.minecraft.notoriety.charge.CommandChargeService
+import com.hacklab.minecraft.notoriety.charge.EnderChestCommand
 import com.hacklab.minecraft.notoriety.bounty.BountySignListener
 import com.hacklab.minecraft.notoriety.chat.ChatListener
 import com.hacklab.minecraft.notoriety.chat.command.WhisperCommand
@@ -107,6 +109,8 @@ class Notoriety : JavaPlugin() {
         private set
     lateinit var inspectionStick: InspectionStick
         private set
+    lateinit var commandChargeService: CommandChargeService
+        private set
 
     // 間接PK防止システム
     lateinit var hazardTrackingService: HazardTrackingService
@@ -166,6 +170,9 @@ class Notoriety : JavaPlugin() {
         // 3. 経済システム連携
         economyService = EconomyService(this)
         economyService.initialize()
+
+        // コマンド課金サービス初期化
+        commandChargeService = CommandChargeService(configManager, economyService, i18nManager, logger)
 
         // 4. コアサービス初期化
         val playerRepository = PlayerRepository(databaseManager)
@@ -462,6 +469,12 @@ class Notoriety : JavaPlugin() {
             it.tabCompleter = TabCompleter { sender, _, _, args ->
                 mainCommand.onTabComplete(sender, it, "chat", arrayOf("chat") + args)
             }
+        }
+
+        // /enderchest (alias: /ec) - EnderChestコマンド
+        getCommand("enderchest")?.let {
+            val ecCommand = EnderChestCommand(commandChargeService)
+            it.setExecutor(ecCommand)
         }
 
         // ウィスパーコマンド

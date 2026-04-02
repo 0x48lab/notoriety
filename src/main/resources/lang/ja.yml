@@ -429,6 +429,12 @@ zone:
     /noty zone info <名前> - 詳細表示
     /noty zone tool - ゾーンツール取得
 
+# Command charge messages
+charge:
+  paid: "%s ゴールドを支払いました（残高: %s ゴールド）"
+  insufficient: "所持金が不足しています（必要: %s ゴールド、所持金: %s ゴールド）"
+  economy_unavailable: "経済システムが利用できません"
+
 # Admin messages
 admin:
   gray_list_title: "=== 灰色プレイヤー一覧 (%d人) ==="

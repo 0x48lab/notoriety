@@ -1,5 +1,6 @@
 package com.hacklab.minecraft.notoriety.inspect
 
+import com.hacklab.minecraft.notoriety.charge.CommandChargeService
 import com.hacklab.minecraft.notoriety.command.SubCommand
 import com.hacklab.minecraft.notoriety.core.i18n.I18nManager
 import net.kyori.adventure.text.Component
@@ -10,7 +11,8 @@ import org.bukkit.entity.Player
 class InspectCommand(
     private val inspectService: InspectService,
     private val inspectionStick: InspectionStick,
-    private val i18n: I18nManager
+    private val i18n: I18nManager,
+    private val chargeService: CommandChargeService
 ) : SubCommand {
 
     override fun execute(sender: CommandSender, args: Array<out String>): Boolean {
@@ -18,6 +20,8 @@ class InspectCommand(
             sender.sendMessage("This command can only be used by players")
             return true
         }
+
+        if (!chargeService.charge(player, "inspect")) return true
 
         if (args.isEmpty()) {
             // Toggle inspect mode

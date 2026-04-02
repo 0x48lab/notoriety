@@ -818,6 +818,10 @@ class GuildServiceImpl(
         return applicationRepository.existsByGuildAndApplicant(guildId, playerUuid)
     }
 
+    override fun findApplicationByGuildAndApplicant(guildId: Long, applicantUuid: UUID): GuildApplication? {
+        return applicationRepository.findByGuildAndApplicant(guildId, applicantUuid)
+    }
+
     override fun cleanupExpiredApplications() {
         applicationRepository.deleteExpired()
     }
