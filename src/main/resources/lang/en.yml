@@ -449,3 +449,7 @@ admin:
     /noty admin listgray - List gray players
     /noty admin listred - List red players
     /noty admin <player> <alignment|fame|pk> <set|add> <value>
+
+# Module toggle
+module:
+  disabled: "This feature is disabled"

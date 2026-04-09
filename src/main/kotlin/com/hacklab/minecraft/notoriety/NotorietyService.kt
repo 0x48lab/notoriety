@@ -6,6 +6,7 @@ import com.hacklab.minecraft.notoriety.core.config.ConfigManager
 import com.hacklab.minecraft.notoriety.core.i18n.I18nManager
 import com.hacklab.minecraft.notoriety.core.player.PlayerData
 import com.hacklab.minecraft.notoriety.core.player.PlayerManager
+import com.hacklab.minecraft.notoriety.core.provider.ReputationProvider
 import com.hacklab.minecraft.notoriety.hazard.HazardTrackingService
 import com.hacklab.minecraft.notoriety.crime.CrimeRecord
 import com.hacklab.minecraft.notoriety.crime.CrimeRepository
@@ -43,12 +44,12 @@ class NotorietyService(
     private val ownershipService: OwnershipService,
     private val trustService: TrustService,
     private val guildService: GuildService,
-    private val chatService: ChatService,
+    private val chatService: ChatService? = null,
     private val i18nManager: I18nManager,
     private val configManager: ConfigManager,
     private val hazardTrackingService: HazardTrackingService? = null,
     private val combatTagService: CombatTagService? = null
-) {
+) : ReputationProvider {
     // 警告のクールダウン管理（一元化）
     private data class WarningKey(val playerUuid: UUID, val targetId: String)
     private val warningCooldowns = ConcurrentHashMap<WarningKey, Instant>()
@@ -85,13 +86,17 @@ class NotorietyService(
         theftEscalations.values.removeIf { it.lastTheftAt.isBefore(escalationThreshold) }
     }
 
-    // ========== 称号取得（一元化） ==========
+    // ========== ReputationProvider / 称号取得（一元化） ==========
+
+    override fun getNameColor(playerUuid: UUID): NameColor? {
+        return playerManager.getPlayer(playerUuid)?.getNameColor()
+    }
 
     /**
      * プレイヤーのローカライズ済み称号を取得（一元化されたAPI）
      * 全てのコンポーネントはこのメソッドを使用すること
      */
-    fun getLocalizedTitle(playerUuid: UUID): String? {
+    override fun getLocalizedTitle(playerUuid: UUID): String? {
         val data = playerManager.getPlayer(playerUuid) ?: return null
         val titleKey = TitleResolver.getTitleKey(data) ?: return null
         return i18nManager.get(playerUuid, titleKey, titleKey)
@@ -110,7 +115,7 @@ class NotorietyService(
     /**
      * プレイヤーの表示（名前色、称号）を更新
      */
-    fun updateDisplay(player: Player) {
+    override fun updateDisplay(player: Player) {
         val data = playerManager.getPlayer(player) ?: return
         val color = data.getNameColor()
         val title = getLocalizedTitle(player.uniqueId)
@@ -389,7 +394,7 @@ class NotorietyService(
      * 警告を表示すべきかチェック（cooldown込み）
      */
     private fun shouldShowWarning(playerUuid: UUID, targetId: String): Boolean {
-        if (!chatService.isWarningsEnabled(playerUuid)) return false
+        if (chatService?.isWarningsEnabled(playerUuid) == false) return false
 
         val warningKey = WarningKey(playerUuid, targetId)
         val lastWarning = warningCooldowns[warningKey]

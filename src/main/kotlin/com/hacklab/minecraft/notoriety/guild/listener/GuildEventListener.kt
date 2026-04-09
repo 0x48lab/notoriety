@@ -23,7 +23,7 @@ class GuildEventListener(
     private val guildService: GuildService,
     private val chatService: ChatService,
     private val guildTagManager: GuildTagManager,
-    private val notorietyService: NotorietyService,
+    private val notorietyService: NotorietyService? = null,
     private val territoryService: TerritoryService? = null,
     private val i18n: I18nManager? = null
 ) : Listener {
@@ -64,7 +64,7 @@ class GuildEventListener(
                     .build())
 
                 // 表示を更新
-                notorietyService.updateDisplay(player)
+                notorietyService?.updateDisplay(player)
             }
         }
     }
@@ -78,7 +78,7 @@ class GuildEventListener(
 
         // 離脱/追放されたプレイヤーの表示を更新
         Bukkit.getPlayer(event.memberUuid)?.let { player ->
-            notorietyService.updateDisplay(player)
+            notorietyService?.updateDisplay(player)
         }
 
         // ギルドメンバーに通知（解散以外）
@@ -182,7 +182,7 @@ class GuildEventListener(
         guildTagManager.setGuildTag(event.member, displayGuild)
 
         // 表示を更新
-        notorietyService.updateDisplay(event.member)
+        notorietyService?.updateDisplay(event.member)
 
         // ギルドメンバーに通知
         val members = guildService.getMembers(event.guild.id, 0, 1000)
@@ -221,7 +221,7 @@ class GuildEventListener(
         val player = event.creator ?: return
 
         // 表示を更新
-        notorietyService.updateDisplay(player)
+        notorietyService?.updateDisplay(player)
 
         // サーバーにアナウンス
         Bukkit.broadcast(Component.text()

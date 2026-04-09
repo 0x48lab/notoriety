@@ -42,7 +42,7 @@ class VillagerListener(
     private val notorietyService: NotorietyService,
     private val ownershipService: OwnershipService,
     private val guildService: GuildService,
-    private val territoryService: TerritoryService
+    private val territoryService: TerritoryService? = null
 ) : Listener {
 
     companion object {
@@ -654,7 +654,7 @@ class VillagerListener(
         val golem = event.entity as? IronGolem ?: return
 
         // 領地内でのみ強化
-        if (!territoryService.isInTerritory(golem.location)) return
+        if (territoryService?.isInTerritory(golem.location) != true) return
 
         // 1tick遅らせて強化（スポーン直後は属性が正しく設定されないことがあるため）
         val plugin = Bukkit.getPluginManager().getPlugin("Notoriety") ?: return

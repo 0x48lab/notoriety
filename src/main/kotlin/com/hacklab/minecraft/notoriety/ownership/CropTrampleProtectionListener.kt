@@ -21,7 +21,7 @@ import org.bukkit.event.player.PlayerInteractEvent
  */
 class CropTrampleProtectionListener(
     private val ownershipService: OwnershipService,
-    private val territoryService: TerritoryService
+    private val territoryService: TerritoryService? = null
 ) : Listener {
 
     /**
@@ -56,7 +56,7 @@ class CropTrampleProtectionListener(
 
     private fun isProtectedFarmland(location: Location): Boolean {
         if (ownershipService.getOwner(location) != null) return true
-        if (territoryService.isInTerritory(location)) return true
+        if (territoryService?.isInTerritory(location) == true) return true
         return false
     }
 }

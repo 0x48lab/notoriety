@@ -43,14 +43,14 @@ class TrustCommand(private val plugin: Notoriety) : SubCommand {
             return true
         }
         val target = Bukkit.getOfflinePlayer(args[1])
-        plugin.trustService.addTrust(player.uniqueId, target.uniqueId)
+        plugin.trustService!!.addTrust(player.uniqueId, target.uniqueId)
         i18n.sendSuccess(player, "trust.added", "Added %s to your trust list", target.name ?: "???")
 
         // 相手がオンラインなら通知を送る
         Bukkit.getPlayer(target.uniqueId)?.let { targetPlayer ->
             i18n.sendSuccess(targetPlayer, "trust.you_are_trusted", "%s now trusts you", player.name)
             // 相互信頼でない場合、追加を促すメッセージ
-            if (!plugin.trustService.isTrusted(target.uniqueId, player.uniqueId)) {
+            if (!plugin.trustService!!.isTrusted(target.uniqueId, player.uniqueId)) {
                 i18n.sendInfo(targetPlayer, "trust.add_hint", "To trust them back: /trust add %s", player.name)
             }
         }
@@ -63,7 +63,7 @@ class TrustCommand(private val plugin: Notoriety) : SubCommand {
             return true
         }
         val target = Bukkit.getOfflinePlayer(args[1])
-        plugin.trustService.removeTrustState(player.uniqueId, target.uniqueId)
+        plugin.trustService!!.removeTrustState(player.uniqueId, target.uniqueId)
         i18n.sendSuccess(player, "trust.removed", "Trust setting for %s has been reset to default", target.name ?: "???")
 
         // 相手がオンラインなら通知を送る
@@ -79,7 +79,7 @@ class TrustCommand(private val plugin: Notoriety) : SubCommand {
             return true
         }
         val target = Bukkit.getOfflinePlayer(args[1])
-        plugin.trustService.setTrustState(player.uniqueId, target.uniqueId, TrustState.DISTRUST)
+        plugin.trustService!!.setTrustState(player.uniqueId, target.uniqueId, TrustState.DISTRUST)
         i18n.sendWarning(player, "trust.distrusted", "Set %s as distrusted (access denied even for guild members)", target.name ?: "???")
 
         // 相手がオンラインなら通知を送る
@@ -90,9 +90,9 @@ class TrustCommand(private val plugin: Notoriety) : SubCommand {
     }
 
     private fun listTrust(player: Player): Boolean {
-        val myRelations = plugin.trustService.getAllTrustRelations(player.uniqueId)
-        val trusters = plugin.trustService.getPlayersWhoTrust(player.uniqueId)
-        val distrusted = plugin.trustService.getDistrustedPlayers(player.uniqueId)
+        val myRelations = plugin.trustService!!.getAllTrustRelations(player.uniqueId)
+        val trusters = plugin.trustService!!.getPlayersWhoTrust(player.uniqueId)
+        val distrusted = plugin.trustService!!.getDistrustedPlayers(player.uniqueId)
         val trusted = myRelations.filterValues { it == TrustState.TRUST }.keys.toList()
 
         if (myRelations.isEmpty() && trusters.isEmpty()) {
@@ -137,8 +137,8 @@ class TrustCommand(private val plugin: Notoriety) : SubCommand {
             return true
         }
         val target = Bukkit.getOfflinePlayer(args[1])
-        val myState = plugin.trustService.getTrustState(player.uniqueId, target.uniqueId)
-        val theirState = plugin.trustService.getTrustState(target.uniqueId, player.uniqueId)
+        val myState = plugin.trustService!!.getTrustState(player.uniqueId, target.uniqueId)
+        val theirState = plugin.trustService!!.getTrustState(target.uniqueId, player.uniqueId)
 
         val myStateColor = when (myState) {
             TrustState.TRUST -> NamedTextColor.GREEN

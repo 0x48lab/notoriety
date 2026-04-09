@@ -449,3 +449,7 @@ admin:
     /noty admin listgray - 灰色プレイヤー一覧
     /noty admin listred - 赤プレイヤー一覧
     /noty admin <player> <alignment|fame|pk> <set|add> <value>
+
+# Module toggle
+module:
+  disabled: "この機能は無効です"

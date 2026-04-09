@@ -24,7 +24,7 @@ class StatusCommand(private val plugin: Notoriety) : SubCommand {
         }
 
         // 称号はNotorietyServiceから一元取得
-        val title = plugin.notorietyService.getLocalizedTitle(target)
+        val title = plugin.notorietyService!!.getLocalizedTitle(target)
         val color = data.getNameColor()
         val playerName = Bukkit.getOfflinePlayer(target).name ?: "Unknown"
 

@@ -1,12 +1,21 @@
 package com.hacklab.minecraft.notoriety.core.config
 
 import com.hacklab.minecraft.notoriety.core.database.MySQLConfig
+import com.hacklab.minecraft.notoriety.core.module.ModuleConfig
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 
 class ConfigManager(private val plugin: JavaPlugin) {
     private val config: FileConfiguration
         get() = plugin.config
+
+    // === Module Settings ===
+
+    val moduleConfig: ModuleConfig
+        get() = ModuleConfig(
+            notorietyEnabled = config.getBoolean("modules.notoriety", true),
+            territoryEnabled = config.getBoolean("modules.territory", true)
+        )
 
     val locale: String
         get() = config.getString("locale", "ja") ?: "ja"

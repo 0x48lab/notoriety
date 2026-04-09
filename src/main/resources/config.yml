@@ -1,5 +1,14 @@
 # Notoriety Configuration
 
+# Module toggle (enable/disable entire feature sets)
+# Both default to true for backwards compatibility
+modules:
+  # Reputation system: alignment, PK count, fame, ownership, trust, crime,
+  # combat, village/golem, bounty, hazard detection, inspect, achievements
+  notoriety: true
+  # Territory system: guilds, territory/sigils, protected zones, chat
+  territory: true
+
 # Language setting (ja or en)
 locale: ja
 
