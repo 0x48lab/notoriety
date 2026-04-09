@@ -219,7 +219,7 @@ class Notoriety : JavaPlugin() {
             org.bukkit.plugin.ServicePriority.Normal
         )
 
-        logger.info("Notoriety enabled! Modules: notoriety=${moduleConfig.notorietyEnabled}, territory=${moduleConfig.territoryEnabled}")
+        logger.info("Notoriety enabled! server_id=${configManager.serverId}, modules: notoriety=${moduleConfig.notorietyEnabled}, territory=${moduleConfig.territoryEnabled}")
     }
 
     override fun onDisable() {
@@ -231,7 +231,8 @@ class Notoriety : JavaPlugin() {
     // ========== モジュール初期化 ==========
 
     private fun enableNotorietyModule(playerRepository: PlayerRepository) {
-        val ownershipRepo = OwnershipRepository(databaseManager)
+        val serverId = configManager.serverId
+        val ownershipRepo = OwnershipRepository(databaseManager, serverId)
         ownershipRepository = ownershipRepo
         ownershipService = OwnershipService(ownershipRepo, playerRepository, configManager)
 
@@ -289,7 +290,8 @@ class Notoriety : JavaPlugin() {
 
     private fun enableTerritoryModule() {
         // 保護エリアシステム
-        val protectedZoneRepository = ProtectedZoneRepository(databaseManager)
+        val serverId = configManager.serverId
+        val protectedZoneRepository = ProtectedZoneRepository(databaseManager, serverId)
         zoneService = ZoneServiceImpl(protectedZoneRepository).also { it.loadAll() }
 
         // ギルドシステム
@@ -322,7 +324,7 @@ class Notoriety : JavaPlugin() {
         )
 
         // 領地システム
-        val territoryRepository = TerritoryRepository(databaseManager)
+        val territoryRepository = TerritoryRepository(databaseManager, serverId)
         val sigilRepository = SigilRepository(databaseManager)
         val bm = BeaconManagerImpl()
         beaconManager = bm
@@ -347,7 +349,7 @@ class Notoriety : JavaPlugin() {
         )
 
         // GuildBaseService
-        val guildBaseRepository = GuildBaseRepository(databaseManager)
+        val guildBaseRepository = GuildBaseRepository(databaseManager, serverId)
         guildBaseService = GuildBaseServiceImpl(guildBaseRepository, sigilService!!)
 
         // 起動時ビーコン検証

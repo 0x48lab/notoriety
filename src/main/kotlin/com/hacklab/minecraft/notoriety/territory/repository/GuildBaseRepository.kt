@@ -7,7 +7,10 @@ import java.sql.Statement
 import java.time.Instant
 import java.util.UUID
 
-class GuildBaseRepository(private val databaseManager: DatabaseManager) {
+class GuildBaseRepository(
+    private val databaseManager: DatabaseManager,
+    private val serverId: String = "default"
+) {
 
     private val provider get() = databaseManager.provider
 
@@ -17,7 +20,7 @@ class GuildBaseRepository(private val databaseManager: DatabaseManager) {
             val updateStmt = conn.prepareStatement("""
                 UPDATE guild_bases
                 SET world_name = ?, x = ?, y = ?, z = ?, yaw = ?, pitch = ?, set_by = ?, created_at = CURRENT_TIMESTAMP
-                WHERE guild_id = ?
+                WHERE server_id = ? AND guild_id = ?
             """.trimIndent())
             updateStmt.setString(1, base.worldName)
             updateStmt.setDouble(2, base.x)
@@ -26,21 +29,23 @@ class GuildBaseRepository(private val databaseManager: DatabaseManager) {
             updateStmt.setFloat(5, base.yaw)
             updateStmt.setFloat(6, base.pitch)
             updateStmt.setString(7, base.setBy.toString())
-            updateStmt.setLong(8, base.guildId)
+            updateStmt.setString(8, serverId)
+            updateStmt.setLong(9, base.guildId)
             val updated = updateStmt.executeUpdate()
 
             if (updated > 0) {
                 // Return existing ID
-                val selectStmt = conn.prepareStatement("SELECT id FROM guild_bases WHERE guild_id = ?")
-                selectStmt.setLong(1, base.guildId)
+                val selectStmt = conn.prepareStatement("SELECT id FROM guild_bases WHERE server_id = ? AND guild_id = ?")
+                selectStmt.setString(1, serverId)
+                selectStmt.setLong(2, base.guildId)
                 selectStmt.executeQuery().use { rs ->
                     if (rs.next()) rs.getLong(1) else 0L
                 }
             } else {
                 // Insert new
                 val insertStmt = conn.prepareStatement("""
-                    INSERT INTO guild_bases (guild_id, world_name, x, y, z, yaw, pitch, set_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO guild_bases (guild_id, world_name, x, y, z, yaw, pitch, set_by, server_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(), Statement.RETURN_GENERATED_KEYS)
                 insertStmt.setLong(1, base.guildId)
                 insertStmt.setString(2, base.worldName)
@@ -50,6 +55,7 @@ class GuildBaseRepository(private val databaseManager: DatabaseManager) {
                 insertStmt.setFloat(6, base.yaw)
                 insertStmt.setFloat(7, base.pitch)
                 insertStmt.setString(8, base.setBy.toString())
+                insertStmt.setString(9, serverId)
                 insertStmt.executeUpdate()
 
                 insertStmt.generatedKeys.use { rs ->
@@ -62,8 +68,9 @@ class GuildBaseRepository(private val databaseManager: DatabaseManager) {
 
     fun findByGuildId(guildId: Long): GuildBase? {
         return provider.useConnection { conn ->
-            val stmt = conn.prepareStatement("SELECT * FROM guild_bases WHERE guild_id = ?")
-            stmt.setLong(1, guildId)
+            val stmt = conn.prepareStatement("SELECT * FROM guild_bases WHERE server_id = ? AND guild_id = ?")
+            stmt.setString(1, serverId)
+            stmt.setLong(2, guildId)
             stmt.executeQuery().use { rs ->
                 if (rs.next()) mapGuildBase(rs) else null
             }
@@ -72,8 +79,9 @@ class GuildBaseRepository(private val databaseManager: DatabaseManager) {
 
     fun deleteByGuildId(guildId: Long): Boolean {
         return provider.useConnection { conn ->
-            val stmt = conn.prepareStatement("DELETE FROM guild_bases WHERE guild_id = ?")
-            stmt.setLong(1, guildId)
+            val stmt = conn.prepareStatement("DELETE FROM guild_bases WHERE server_id = ? AND guild_id = ?")
+            stmt.setString(1, serverId)
+            stmt.setLong(2, guildId)
             stmt.executeUpdate() > 0
         }
     }

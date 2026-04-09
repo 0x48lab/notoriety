@@ -9,6 +9,12 @@ modules:
   # Territory system: guilds, territory/sigils, protected zones, chat
   territory: true
 
+# Server identification (for multi-server environments sharing the same database)
+# Each server must have a unique ID when sharing a database
+# Default: "default" (single-server setup)
+server:
+  id: "default"
+
 # Language setting (ja or en)
 locale: ja
 

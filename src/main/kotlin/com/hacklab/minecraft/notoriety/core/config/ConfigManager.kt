@@ -9,6 +9,14 @@ class ConfigManager(private val plugin: JavaPlugin) {
     private val config: FileConfiguration
         get() = plugin.config
 
+    // === Server Settings ===
+
+    val serverId: String
+        get() {
+            val id = config.getString("server.id", "default") ?: "default"
+            return if (id.isNotBlank() && id.matches(Regex("^[a-zA-Z0-9_-]{1,32}$"))) id else "default"
+        }
+
     // === Module Settings ===
 
     val moduleConfig: ModuleConfig

@@ -472,9 +472,87 @@ class DatabaseManager(
                 // ===== Feature 010: Dual Guild Membership =====
                 // Migrate guild_memberships UNIQUE(player_uuid) → UNIQUE(player_uuid, guild_id)
                 migrateMembershipUniqueConstraint(conn)
+
+                // ===== Feature 016: Server ID for Multi-Server DB =====
+                migrateServerIdColumns(conn)
             }
         }
         plugin.logger.info("Database tables initialized successfully")
+    }
+
+    /**
+     * Add server_id column to coordinate-based tables for multi-server DB sharing.
+     * Rebuilds unique indexes to include server_id.
+     */
+    private fun migrateServerIdColumns(conn: Connection) {
+        val tables = listOf(
+            "block_ownership", "guild_territories", "territory_chunks",
+            "guild_bases", "protected_zones"
+        )
+
+        // Add server_id column to each table
+        for (table in tables) {
+            try {
+                conn.createStatement().use { stmt ->
+                    stmt.executeUpdate(
+                        "ALTER TABLE $table ADD COLUMN server_id VARCHAR(32) NOT NULL DEFAULT 'default'"
+                    )
+                }
+                plugin.logger.info("Added server_id column to $table")
+            } catch (e: Exception) {
+                // Column already exists, ignore
+            }
+        }
+
+        // Rebuild indexes to include server_id
+        conn.createStatement().use { stmt ->
+            // block_ownership: (world, x, y, z) → (server_id, world, x, y, z)
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_block_location")
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_block_location
+                ON block_ownership (server_id, world, x, y, z)
+            """.trimIndent())
+
+            // guild_territories: add (server_id, guild_id) unique index
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_territory_guild_server
+                ON guild_territories (server_id, guild_id)
+            """.trimIndent())
+
+            // territory_chunks: rebuild coordinate indexes
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_chunk_coords")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_chunk_coords
+                ON territory_chunks (server_id, world_name, center_x, center_z)
+            """.trimIndent())
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_chunk_native_coords")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_chunk_native_coords
+                ON territory_chunks (server_id, world_name, chunk_x, chunk_z)
+            """.trimIndent())
+
+            // guild_bases: add (server_id, guild_id) unique index
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_guild_bases_guild_server
+                ON guild_bases (server_id, guild_id)
+            """.trimIndent())
+
+            // protected_zones: rebuild world index
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_protected_zones_world")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_protected_zones_world
+                ON protected_zones (server_id, world_name)
+            """.trimIndent())
+        }
+    }
+
+    private fun tryExecute(stmt: java.sql.Statement, sql: String) {
+        try {
+            stmt.executeUpdate(sql)
+        } catch (e: Exception) {
+            // Index operation failed, log and continue
+            plugin.logger.fine("Index operation skipped: ${e.message}")
+        }
     }
 
     /**
