@@ -81,13 +81,13 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create unique index for block ownership
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_block_location
                     ON block_ownership (world, x, y, z)
                 """.trimIndent())
 
                 // Create index for owner lookup
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_block_owner
                     ON block_ownership (owner_uuid)
                 """.trimIndent())
@@ -103,7 +103,7 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create unique index for trust relationships
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_trust_pair
                     ON player_trust (truster_uuid, trusted_uuid)
                 """.trimIndent())
@@ -127,12 +127,12 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create indexes for crime history
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_crime_criminal
                     ON crime_history (criminal_uuid, committed_at)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_crime_victim
                     ON crime_history (victim_uuid)
                 """.trimIndent())
@@ -153,12 +153,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_master
                     ON guilds (master_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_tag
                     ON guilds (tag)
                 """.trimIndent())
@@ -175,12 +175,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_membership_guild
                     ON guild_memberships (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_membership_player
                     ON guild_memberships (player_uuid)
                 """.trimIndent())
@@ -198,22 +198,22 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_invitee
                     ON guild_invitations (invitee_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_guild
                     ON guild_invitations (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_expires
                     ON guild_invitations (expires_at)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_invitation_unique
                     ON guild_invitations (guild_id, invitee_uuid)
                 """.trimIndent())
@@ -231,17 +231,17 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_application_applicant
                     ON guild_applications (applicant_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_application_guild
                     ON guild_applications (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_application_unique
                     ON guild_applications (guild_id, applicant_uuid)
                 """.trimIndent())
@@ -281,7 +281,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_territory_guild
                     ON guild_territories (guild_id)
                 """.trimIndent())
@@ -301,17 +301,17 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_territory
                     ON territory_chunks (territory_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_world
                     ON territory_chunks (world_name)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_coords
                     ON territory_chunks (world_name, center_x, center_z)
                 """.trimIndent())
@@ -329,7 +329,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_player_achievements_player
                     ON player_achievements (player_uuid)
                 """.trimIndent())
@@ -377,7 +377,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_sigils_territory
                     ON territory_sigils (territory_id)
                 """.trimIndent())
@@ -403,13 +403,13 @@ class DatabaseManager(
                 }
 
                 // Create index for chunk location using native coords
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_native_coords
                     ON territory_chunks (world_name, chunk_x, chunk_z)
                 """.trimIndent())
 
                 // Create index for sigil lookup
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_sigil
                     ON territory_chunks (sigil_id)
                 """.trimIndent())
@@ -454,7 +454,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_bases_guild
                     ON guild_bases (guild_id)
                 """.trimIndent())
@@ -478,12 +478,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_protected_zones_name
                     ON protected_zones (name)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_protected_zones_world
                     ON protected_zones (world_name)
                 """.trimIndent())
