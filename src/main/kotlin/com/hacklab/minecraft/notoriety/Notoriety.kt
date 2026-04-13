@@ -145,6 +145,7 @@ class Notoriety : JavaPlugin() {
     private var guildCache: GuildCache? = null
     private var whisperCommand: WhisperCommand? = null
     private var guildTagManager: GuildTagManager? = null
+    private var crossServerBridge: com.hacklab.minecraft.notoriety.chat.bridge.CrossServerChatBridge? = null
 
     val api: NotorietyAPI by lazy { NotorietyAPIImpl(this) }
 
@@ -222,6 +223,7 @@ class Notoriety : JavaPlugin() {
     }
 
     override fun onDisable() {
+        crossServerBridge?.unregister()
         playerManager.saveAll()
         databaseManager.shutdown()
         logger.info("Notoriety has been disabled!")
@@ -546,7 +548,13 @@ class Notoriety : JavaPlugin() {
             GuildEventListener(gs, chatService!!, guildTagManager!!, notorietyService, ts, i18nManager),
             this
         )
-        pm.registerEvents(ChatListener(chatService!!, gs), this)
+        // クロスサーバーチャットブリッジ初期化
+        val bridge = com.hacklab.minecraft.notoriety.chat.bridge.CrossServerChatBridge(this, gs)
+        bridge.register()
+        crossServerBridge = bridge
+
+        val chatListener = ChatListener(chatService!!, gs, bridge)
+        pm.registerEvents(chatListener, this)
         pm.registerEvents(guildGUIManager!!, this)
         pm.registerEvents(guildGUIManager!!.inputManager, this)
 
@@ -670,7 +678,7 @@ class Notoriety : JavaPlugin() {
 
         // ウィスパーコマンド - 領域モジュール
         if (moduleRegistry.isTerritoryEnabled && chatService != null) {
-            whisperCommand = WhisperCommand(chatService!!)
+            whisperCommand = WhisperCommand(chatService!!, crossServerBridge)
             getCommand("w")?.let {
                 it.setExecutor(whisperCommand)
                 it.tabCompleter = whisperCommand

@@ -15,7 +15,8 @@ import org.bukkit.event.player.PlayerQuitEvent
 
 class ChatListener(
     private val chatService: ChatService,
-    private val guildService: GuildService
+    private val guildService: GuildService,
+    var crossServerBridge: com.hacklab.minecraft.notoriety.chat.bridge.CrossServerChatBridge? = null
 ) : Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -88,6 +89,31 @@ class ChatListener(
         // 受信者にメッセージを送信
         recipients.forEach { recipient ->
             recipient.sendMessage(formattedMessage)
+        }
+
+        // クロスサーバー送信（ギルド/政府ギルドチャットのみ）
+        if (mode == ChatMode.GUILD || mode == ChatMode.GOV_GUILD) {
+            val bridge = crossServerBridge
+            if (bridge != null) {
+                val guild = if (mode == ChatMode.GOV_GUILD) {
+                    guildService.getPlayerGovernmentGuild(player.uniqueId)
+                } else {
+                    guildService.getPlayerCivilianGuild(player.uniqueId)
+                        ?: guildService.getPlayerGovernmentGuild(player.uniqueId)
+                }
+                if (guild != null) {
+                    val serializedMessage = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                        .plainText().serialize(formattedMessage)
+                    // メインスレッドで送信
+                    player.server.scheduler.runTask(player.server.pluginManager.getPlugin("Notoriety")!!, Runnable {
+                        if (mode == ChatMode.GOV_GUILD) {
+                            bridge.sendGovGuildChat(guild.id, player.uniqueId, player.name, serializedMessage)
+                        } else {
+                            bridge.sendGuildChat(guild.id, player.uniqueId, player.name, serializedMessage)
+                        }
+                    })
+                }
+            }
         }
 
         // コンソールにもログ
