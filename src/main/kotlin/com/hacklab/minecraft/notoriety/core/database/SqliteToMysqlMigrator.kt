@@ -86,13 +86,23 @@ class SqliteToMysqlMigrator(
         sqliteProvider.initialize()
 
         try {
+            // 外部キーチェックを無効化（移行中のFK制約エラーを回避）
+            mysqlProvider.useConnection { conn ->
+                conn.createStatement().use { it.executeUpdate("SET FOREIGN_KEY_CHECKS = 0") }
+            }
+
             var totalRows = 0
             for (table in tables) {
                 val count = migrateTable(sqliteProvider, mysqlProvider, table)
                 if (count > 0) {
-                    plugin.logger.info("[Migration] ${'$'}{table.name}: ${count} rows migrated")
+                    plugin.logger.info("[Migration] ${table.name}: $count rows migrated")
                     totalRows += count
                 }
+            }
+
+            // 外部キーチェックを再有効化
+            mysqlProvider.useConnection { conn ->
+                conn.createStatement().use { it.executeUpdate("SET FOREIGN_KEY_CHECKS = 1") }
             }
 
             plugin.logger.info("[Migration] ========================================")
