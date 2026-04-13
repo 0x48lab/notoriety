@@ -12,7 +12,8 @@ import java.sql.ResultSet
  */
 class SqliteToMysqlMigrator(
     private val plugin: JavaPlugin,
-    private val sqliteFileName: String
+    private val sqliteFileName: String,
+    private val serverId: String = "default"
 ) {
 
     /** 移行対象テーブルとカラム定義 */
@@ -174,10 +175,17 @@ class SqliteToMysqlMigrator(
             if (col in timestampColumns) index else null
         }.toSet()
 
-        // タイムスタンプ値を変換したデータ
+        // server_idカラムのインデックスを特定
+        val serverIdIndex = actualColumns.indexOf("server_id")
+
+        // タイムスタンプ変換 + server_id置換
         val convertedData = data.map { row ->
             row.mapIndexed { index, value ->
-                if (index in timestampIndices) convertTimestamp(value) else value
+                when {
+                    index in timestampIndices -> convertTimestamp(value)
+                    index == serverIdIndex -> serverId  // config.ymlのserver.idで上書き
+                    else -> value
+                }
             }
         }
 
