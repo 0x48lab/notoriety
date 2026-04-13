@@ -76,6 +76,10 @@ database:
   # Database type: sqlite or mysql
   type: sqlite
 
+  # Migrate data from SQLite to MySQL on startup (one-time)
+  # Set to true, restart, then set back to false
+  migrate-from-sqlite: false
+
   # SQLite settings (used when type: sqlite)
   sqlite:
     file: "data.db"

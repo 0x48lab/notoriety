@@ -34,6 +34,9 @@ class ConfigManager(private val plugin: JavaPlugin) {
     val sqliteFileName: String
         get() = config.getString("database.sqlite.file", "data.db") ?: "data.db"
 
+    val migrateFromSqlite: Boolean
+        get() = config.getBoolean("database.migrate-from-sqlite", false)
+
     /**
      * Number of days before ownership expires when owner hasn't logged in.
      * Set to 0 to disable expiration.

@@ -19,10 +19,12 @@ class DatabaseManager(
         provider.initialize()
         createTables()
 
-        // MySQL設定時: SQLiteからの自動データ移行
-        if (configManager.databaseType == "mysql") {
+        // MySQL設定時: SQLiteからの明示的データ移行
+        if (configManager.databaseType == "mysql" && configManager.migrateFromSqlite) {
             val migrator = SqliteToMysqlMigrator(plugin, configManager.sqliteFileName)
-            migrator.migrateIfNeeded(provider)
+            if (migrator.migrateIfNeeded(provider)) {
+                plugin.logger.info("[Migration] 移行完了。config.yml の migrate-from-sqlite を false に戻してください")
+            }
         }
     }
 
