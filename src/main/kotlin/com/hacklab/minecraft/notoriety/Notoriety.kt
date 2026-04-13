@@ -73,7 +73,6 @@ import com.hacklab.minecraft.notoriety.village.VillagerListener
 import com.hacklab.minecraft.notoriety.village.VillagerService
 import com.hacklab.minecraft.notoriety.zone.listener.ZoneEntryListener
 import com.hacklab.minecraft.notoriety.zone.listener.ZoneProtectionListener
-import com.hacklab.minecraft.notoriety.zone.listener.ZoneToolListener
 import com.hacklab.minecraft.notoriety.zone.repository.ProtectedZoneRepository
 import com.hacklab.minecraft.notoriety.zone.service.ZoneService
 import com.hacklab.minecraft.notoriety.zone.service.ZoneServiceImpl
@@ -566,12 +565,7 @@ class Notoriety : JavaPlugin() {
     private fun registerCommands() {
         val mainCommand = NotorietyCommand(this)
 
-        // ZoneToolListener（territoryモジュールON時のみ）
-        if (moduleRegistry.isTerritoryEnabled && zoneService != null) {
-            server.pluginManager.registerEvents(
-                ZoneToolListener(mainCommand.zoneCommand, i18nManager), this
-            )
-        }
+        // ZoneToolListener は廃止（WorldEditの選択を直接使用する）
 
         getCommand("notoriety")?.let {
             it.setExecutor(mainCommand)

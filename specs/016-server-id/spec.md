@@ -70,6 +70,7 @@
 - **FR-002**: 座標系テーブルに`server_id`カラム（VARCHAR(32), NOT NULL, DEFAULT 'default'）を追加
 - **FR-003**: 既存データのマイグレーションで全行にserver_id="default"を設定
 - **FR-004**: 全座標系Repositoryのクエリに`WHERE server_id = ?`条件を追加
+- **FR-007**: 既存ユニークインデックスをserver_idを含む複合インデックスに変更する（例: block_ownershipの `(world, x, y, z)` → `(server_id, world, x, y, z)`）。マイグレーションでDROP→再作成
 - **FR-005**: ギルド関連テーブル（guilds, guild_memberships等）にはserver_idを追加しない（全サーバー共有）
 - **FR-006**: プレイヤーデータ（player_data, player_trust等）にもserver_idを追加しない（全サーバー共有）
 
@@ -109,6 +110,12 @@
 - **SC-002**: 2台のサーバーが同一DBを共有し、領地データが混在しない
 - **SC-003**: 既存DBのマイグレーションが正常完了し、既存データにserver_id="default"が付与される
 - **SC-004**: ギルドデータは両サーバーで共有される
+
+## Clarifications
+
+### Session 2026-04-09
+
+- Q: 既存ユニークインデックスにserver_idを含めるか？ → A: ユニークインデックスを (server_id, world, x, y, z) に変更。マイグレーションでDROP→再作成する。
 
 ## Assumptions
 
