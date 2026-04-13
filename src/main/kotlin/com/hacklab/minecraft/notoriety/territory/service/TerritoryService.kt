@@ -151,7 +151,7 @@ interface TerritoryService {
     // === 領地設定 ===
 
     /**
-     * モンスタースポーン設定を変更
+     * モンスタースポーン設定を変更（ギルド全体 — 全シギルに一括適用）
      * @param guildId ギルドID
      * @param enabled true=スポーン許可, false=スポーン禁止
      * @return 成功したらtrue
@@ -159,7 +159,15 @@ interface TerritoryService {
     fun setMobSpawnEnabled(guildId: Long, enabled: Boolean): Boolean
 
     /**
-     * 指定位置でモンスターがスポーン可能か
+     * モンスタースポーン設定を変更（シギル単位）
+     * @param sigilId シギルID
+     * @param enabled true=スポーン許可, false=スポーン禁止
+     * @return 成功したらtrue
+     */
+    fun setSigilMobSpawnEnabled(sigilId: Long, enabled: Boolean): Boolean
+
+    /**
+     * 指定位置でモンスターがスポーン可能か（シギル単位で判定）
      * @param location チェックする位置
      * @return スポーン可能ならtrue（領地外または設定で許可されている場合）
      */

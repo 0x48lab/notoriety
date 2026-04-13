@@ -6,7 +6,6 @@ import com.hacklab.minecraft.notoriety.territory.beacon.BeaconManager
 import com.hacklab.minecraft.notoriety.territory.service.TerritoryService
 import org.bukkit.GameMode
 import org.bukkit.entity.ItemFrame
-import org.bukkit.entity.Monster
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -17,6 +16,8 @@ import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.block.SignChangeEvent
 import org.bukkit.event.player.PlayerInteractEvent
+import com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent
+import org.bukkit.entity.EntityType
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityExplodeEvent
 import org.bukkit.event.hanging.HangingBreakByEntityEvent
@@ -33,6 +34,21 @@ class TerritoryProtectionListener(
     private val beaconManager: BeaconManager,
     private val i18n: I18nManager
 ) : Listener {
+
+    private val logger = java.util.logging.Logger.getLogger("Notoriety")
+
+    /** 敵対モブのEntityType一覧（PreCreatureSpawnEventではエンティティ未生成のためEntityTypeで判定） */
+    private val hostileEntityTypes = setOf(
+        EntityType.ZOMBIE, EntityType.SKELETON, EntityType.CREEPER, EntityType.SPIDER,
+        EntityType.CAVE_SPIDER, EntityType.ENDERMAN, EntityType.WITCH, EntityType.SLIME,
+        EntityType.MAGMA_CUBE, EntityType.PHANTOM, EntityType.DROWNED, EntityType.HUSK,
+        EntityType.STRAY, EntityType.ZOMBIE_VILLAGER, EntityType.PILLAGER, EntityType.VINDICATOR,
+        EntityType.RAVAGER, EntityType.VEX, EntityType.EVOKER, EntityType.WARDEN,
+        EntityType.BLAZE, EntityType.GHAST, EntityType.WITHER_SKELETON, EntityType.HOGLIN,
+        EntityType.PIGLIN_BRUTE, EntityType.ZOGLIN, EntityType.GUARDIAN, EntityType.ELDER_GUARDIAN,
+        EntityType.SHULKER, EntityType.SILVERFISH, EntityType.ENDERMITE, EntityType.BREEZE,
+        EntityType.BOGGED, EntityType.CREAKING
+    )
 
     /**
      * ブロック破壊の保護
@@ -141,23 +157,30 @@ class TerritoryProtectionListener(
     }
 
     /**
-     * 領地内のモンスタースポーン制御
-     * mobSpawnEnabledがfalseの領地ではモンスターのスポーンをブロック
+     * 領地内のモンスタースポーン制御（Paper API: PreCreatureSpawnEvent）
+     *
+     * Paper APIの CreatureSpawnEvent.setCancelled() は自然スポーンに対して
+     * 効かない場合があるため、エンティティ生成前に発火する PreCreatureSpawnEvent を使用。
+     * このイベントではエンティティが未生成のため、EntityType で敵対モブを判定する。
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    fun onCreatureSpawn(event: CreatureSpawnEvent) {
-        // モンスターのみ対象
-        if (event.entity !is Monster) return
+    fun onPreCreatureSpawn(event: PreCreatureSpawnEvent) {
+        // 敵対モブのみ対象
+        if (event.type !in hostileEntityTypes) return
 
         // スポナーからのスポーンは許可（トラップ用）
-        if (event.spawnReason == CreatureSpawnEvent.SpawnReason.SPAWNER) return
+        if (event.reason == CreatureSpawnEvent.SpawnReason.SPAWNER) return
 
         // コマンドやプラグインからのスポーンは許可
-        if (event.spawnReason == CreatureSpawnEvent.SpawnReason.CUSTOM) return
+        if (event.reason == CreatureSpawnEvent.SpawnReason.CUSTOM) return
 
-        // 領地内でスポーンが許可されているかチェック
-        if (!territoryService.isMobSpawnAllowed(event.location)) {
+        val loc = event.spawnLocation
+        val territory = territoryService.getTerritoryAt(loc)
+
+        // 領地内でスポーンが許可されていなければキャンセル
+        if (territory != null && !territory.mobSpawnEnabled) {
             event.isCancelled = true
+            event.setShouldAbortSpawn(true)
         }
     }
 

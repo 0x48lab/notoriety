@@ -158,9 +158,29 @@ class SigilRepository(private val databaseManager: DatabaseManager) {
     }
 
     /**
+     * シギルのモブスポーン設定を更新
+     */
+    fun updateMobSpawnEnabled(sigilId: Long, enabled: Boolean) {
+        provider.useConnection { conn ->
+            conn.prepareStatement(
+                "UPDATE territory_sigils SET mob_spawn_enabled = ? WHERE id = ?"
+            ).use { stmt ->
+                stmt.setBoolean(1, enabled)
+                stmt.setLong(2, sigilId)
+                stmt.executeUpdate()
+            }
+        }
+    }
+
+    /**
      * ResultSetからTerritorySigilにマッピング
      */
     private fun mapSigil(rs: ResultSet): TerritorySigil {
+        val mobSpawnEnabled = try {
+            rs.getBoolean("mob_spawn_enabled")
+        } catch (e: Exception) {
+            false
+        }
         return TerritorySigil(
             id = rs.getLong("id"),
             territoryId = rs.getLong("territory_id"),
@@ -169,6 +189,7 @@ class SigilRepository(private val databaseManager: DatabaseManager) {
             x = rs.getDouble("x"),
             y = rs.getDouble("y"),
             z = rs.getDouble("z"),
+            mobSpawnEnabled = mobSpawnEnabled,
             createdAt = parseTimestamp(rs.getString("created_at"))
         )
     }

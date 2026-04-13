@@ -416,6 +416,13 @@ class DatabaseManager(
                     // Column already exists, ignore
                 }
 
+                // Migration: Add mob_spawn_enabled column to territory_sigils (per-sigil setting)
+                try {
+                    stmt.executeUpdate("ALTER TABLE territory_sigils ADD COLUMN mob_spawn_enabled BOOLEAN DEFAULT FALSE")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
                 // ===== Feature 011: Guild Base Teleport =====
 
                 // Guild bases table (1 guild : 0..1 base)

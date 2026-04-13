@@ -245,15 +245,18 @@ class GuildTerritoryCommand(
             i18n.sendInfo(player, "territory.info_chunk_count", "Chunks: %s / %s",
                 territory.chunkCount.toString(), maxChunks)
 
-            // シギル一覧を表示
+            // シギル一覧を表示（モブスポーン設定付き）
             if (territory.sigilCount > 0) {
                 i18n.send(player, "territory.info_sigil_header", "--- Sigil List ---", NamedTextColor.AQUA)
                 territory.sigils.forEach { sigil ->
                     val chunkCount = territory.getChunksForSigil(sigil.id).size
                     val chunkLabel = i18n.get(uuid, "territory.chunks_label", "%d chunks", chunkCount)
-                    player.sendMessage(Component.text(
-                        "  ● ${sigil.name} ($chunkLabel) - ${sigil.worldName}"
-                    ).color(NamedTextColor.AQUA))
+                    val mobIcon = if (sigil.mobSpawnEnabled) "☠" else "🛡"
+                    val mobColor = if (sigil.mobSpawnEnabled) NamedTextColor.RED else NamedTextColor.GREEN
+                    player.sendMessage(Component.text()
+                        .append(Component.text("  ● ${sigil.name} ($chunkLabel) ").color(NamedTextColor.AQUA))
+                        .append(Component.text(mobIcon).color(mobColor))
+                        .build())
                 }
             }
 
@@ -423,6 +426,10 @@ class GuildTerritoryCommand(
         return true
     }
 
+    /**
+     * /guild territory mobspawn <on|off> [シギル名]
+     * シギル名省略時は全シギルに一括適用
+     */
     private fun handleMobSpawn(player: Player, args: Array<out String>): Boolean {
         val uuid = player.uniqueId
         val isOp = player.isOp
@@ -431,7 +438,6 @@ class GuildTerritoryCommand(
         var guildId = getPlayerGuildId(player)
 
         if (guildId == null && isOp) {
-            // OPで自分のギルドがない場合、現在地の領地のギルドを取得
             val territoryAtLocation = territoryService.getTerritoryAt(player.location)
             if (territoryAtLocation != null) {
                 guildId = territoryAtLocation.guildId
@@ -449,17 +455,28 @@ class GuildTerritoryCommand(
             return true
         }
 
-        // 引数なしの場合は現在の状態を表示
+        // 引数なしの場合は各シギルの状態を表示
         if (args.isEmpty()) {
-            val status = if (territory.mobSpawnEnabled) {
-                i18n.get(uuid, "territory.mobspawn_status_enabled", "enabled")
+            i18n.sendHeader(player, "territory.mobspawn_status_header", "=== Monster Spawn Settings ===")
+            if (territory.sigils.isEmpty()) {
+                i18n.sendInfo(player, "territory.mobspawn_no_sigils", "No sigils found")
             } else {
-                i18n.get(uuid, "territory.mobspawn_status_disabled", "disabled")
+                for (sigil in territory.sigils) {
+                    val status = if (sigil.mobSpawnEnabled) {
+                        i18n.get(uuid, "territory.mobspawn_status_enabled", "enabled")
+                    } else {
+                        i18n.get(uuid, "territory.mobspawn_status_disabled", "disabled")
+                    }
+                    val color = if (sigil.mobSpawnEnabled) NamedTextColor.GREEN else NamedTextColor.RED
+                    val chunkCount = territory.getChunksForSigil(sigil.id).size
+                    player.sendMessage(Component.text()
+                        .append(Component.text("  ${sigil.name} (${chunkCount}chunks): ").color(NamedTextColor.GRAY))
+                        .append(Component.text(status).color(color))
+                        .build())
+                }
             }
-            i18n.sendInfo(player, "territory.mobspawn_current_status",
-                "Monster spawn in territory: %s", status)
-            i18n.sendInfo(player, "territory.mobspawn_usage",
-                "Usage: /guild territory mobspawn <on|off>")
+            i18n.sendInfo(player, "territory.mobspawn_usage_sigil",
+                "Usage: /guild territory mobspawn <on|off> [sigil_name]")
             return true
         }
 
@@ -484,17 +501,42 @@ class GuildTerritoryCommand(
             }
         }
 
-        if (territoryService.setMobSpawnEnabled(guildId, enabled)) {
-            if (enabled) {
-                i18n.sendSuccess(player, "territory.mobspawn_enabled",
-                    "Monster spawn in territory has been enabled")
+        // シギル名が指定されている場合はそのシギルだけ変更
+        val sigilName = if (args.size >= 2) args.drop(1).joinToString(" ") else null
+
+        if (sigilName != null) {
+            val sigil = territory.getSigilByName(sigilName)
+            if (sigil == null) {
+                i18n.sendError(player, "territory.mobspawn_sigil_not_found",
+                    "Sigil '%s' not found", sigilName)
+                return true
+            }
+            if (territoryService.setSigilMobSpawnEnabled(sigil.id, enabled)) {
+                if (enabled) {
+                    i18n.sendSuccess(player, "territory.mobspawn_sigil_enabled",
+                        "Monster spawn for sigil '%s' has been enabled", sigil.name)
+                } else {
+                    i18n.sendSuccess(player, "territory.mobspawn_sigil_disabled",
+                        "Monster spawn for sigil '%s' has been disabled", sigil.name)
+                }
             } else {
-                i18n.sendSuccess(player, "territory.mobspawn_disabled",
-                    "Monster spawn in territory has been disabled")
+                i18n.sendError(player, "territory.mobspawn_failed",
+                    "Failed to update mob spawn settings")
             }
         } else {
-            i18n.sendError(player, "territory.mobspawn_failed",
-                "Failed to update mob spawn settings")
+            // シギル名省略：全シギルに一括適用
+            if (territoryService.setMobSpawnEnabled(guildId, enabled)) {
+                if (enabled) {
+                    i18n.sendSuccess(player, "territory.mobspawn_all_enabled",
+                        "Monster spawn for all sigils has been enabled")
+                } else {
+                    i18n.sendSuccess(player, "territory.mobspawn_all_disabled",
+                        "Monster spawn for all sigils has been disabled")
+                }
+            } else {
+                i18n.sendError(player, "territory.mobspawn_failed",
+                    "Failed to update mob spawn settings")
+            }
         }
 
         return true
@@ -542,6 +584,14 @@ class GuildTerritoryCommand(
                     return listOf("on", "off").filter { it.startsWith(args[1].lowercase()) }
                 }
             }
+        }
+        if (args.size == 3 && args[0].lowercase() in listOf("mobspawn", "mob")) {
+            // シギル名の補完
+            val player = sender as? Player ?: return emptyList()
+            val guildId = getPlayerGuildId(player) ?: return emptyList()
+            val territory = territoryService.getTerritory(guildId) ?: return emptyList()
+            return territory.sigils.map { it.name }
+                .filter { it.lowercase().startsWith(args[2].lowercase()) }
         }
         return emptyList()
     }
