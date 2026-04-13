@@ -224,8 +224,12 @@ class Notoriety : JavaPlugin() {
 
     override fun onDisable() {
         crossServerBridge?.unregister()
-        playerManager.saveAll()
-        databaseManager.shutdown()
+        if (::playerManager.isInitialized) {
+            playerManager.saveAll()
+        }
+        if (::databaseManager.isInitialized) {
+            databaseManager.shutdown()
+        }
         logger.info("Notoriety has been disabled!")
     }
 

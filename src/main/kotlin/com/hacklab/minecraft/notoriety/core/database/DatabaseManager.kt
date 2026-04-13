@@ -34,7 +34,11 @@ class DatabaseManager(
         }
     }
 
+    private val isMysql: Boolean get() = configManager.databaseType == "mysql"
+    private val autoIncrement: String get() = if (isMysql) "AUTO_INCREMENT" else "AUTOINCREMENT"
+
     private fun createTables() {
+
         provider.useConnection { conn ->
             conn.createStatement().use { stmt ->
                 // Player data table
@@ -66,7 +70,7 @@ class DatabaseManager(
                 // Block ownership table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS block_ownership (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         world VARCHAR(64) NOT NULL,
                         x INT NOT NULL,
                         y INT NOT NULL,
@@ -91,7 +95,7 @@ class DatabaseManager(
                 // Player trust table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS player_trust (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         truster_uuid VARCHAR(36) NOT NULL,
                         trusted_uuid VARCHAR(36) NOT NULL,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -107,7 +111,7 @@ class DatabaseManager(
                 // Crime history table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS crime_history (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         criminal_uuid VARCHAR(36) NOT NULL,
                         crime_type VARCHAR(32) NOT NULL,
                         victim_uuid VARCHAR(36),
@@ -138,7 +142,7 @@ class DatabaseManager(
                 // Guilds table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guilds (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         name VARCHAR(32) NOT NULL UNIQUE,
                         tag VARCHAR(4) NOT NULL UNIQUE,
                         tag_color VARCHAR(16) NOT NULL DEFAULT 'WHITE',
@@ -162,7 +166,7 @@ class DatabaseManager(
                 // Guild memberships table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_memberships (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         player_uuid VARCHAR(36) NOT NULL UNIQUE,
                         role VARCHAR(16) NOT NULL DEFAULT 'MEMBER',
@@ -184,7 +188,7 @@ class DatabaseManager(
                 // Guild invitations table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_invitations (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         inviter_uuid VARCHAR(36) NOT NULL,
                         invitee_uuid VARCHAR(36) NOT NULL,
@@ -217,7 +221,7 @@ class DatabaseManager(
                 // Guild applications table (players apply to join guilds)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_applications (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         applicant_uuid VARCHAR(36) NOT NULL,
                         message VARCHAR(255),
@@ -270,7 +274,7 @@ class DatabaseManager(
                 // Guild territories table (1 guild : 0..1 territory)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_territories (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL UNIQUE,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
@@ -285,7 +289,7 @@ class DatabaseManager(
                 // Territory chunks table (1 territory : N chunks)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS territory_chunks (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         territory_id INTEGER NOT NULL,
                         world_name VARCHAR(64) NOT NULL,
                         center_x INT NOT NULL,
@@ -317,7 +321,7 @@ class DatabaseManager(
                 // Player achievements table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS player_achievements (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         player_uuid VARCHAR(36) NOT NULL,
                         achievement_id VARCHAR(32) NOT NULL,
                         unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -360,7 +364,7 @@ class DatabaseManager(
                 // Territory sigils table (1 territory : N sigils)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS territory_sigils (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         territory_id INTEGER NOT NULL,
                         name VARCHAR(32) NOT NULL,
                         world_name VARCHAR(64) NOT NULL,
@@ -436,7 +440,7 @@ class DatabaseManager(
                 // Guild bases table (1 guild : 0..1 base)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_bases (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id BIGINT NOT NULL UNIQUE,
                         world_name VARCHAR(64) NOT NULL,
                         x DOUBLE NOT NULL,
@@ -460,7 +464,7 @@ class DatabaseManager(
                 // Protected zones table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS protected_zones (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         name VARCHAR(32) NOT NULL UNIQUE,
                         world_name VARCHAR(64) NOT NULL,
                         x1 INT NOT NULL,
@@ -599,7 +603,7 @@ class DatabaseManager(
                     // 2. Create new table without UNIQUE on player_uuid alone
                     stmt.executeUpdate("""
                         CREATE TABLE guild_memberships (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            id INTEGER PRIMARY KEY $autoIncrement,
                             guild_id INTEGER NOT NULL,
                             player_uuid VARCHAR(36) NOT NULL,
                             role VARCHAR(16) NOT NULL DEFAULT 'MEMBER',
