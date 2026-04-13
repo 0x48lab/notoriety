@@ -155,6 +155,22 @@ class SqliteToMysqlMigrator(
         val (actualColumns, data) = migrationData
         if (data.isEmpty()) return 0
 
+        // タイムスタンプカラムのインデックスを特定
+        val timestampColumns = setOf(
+            "last_seen", "placed_at", "created_at", "committed_at",
+            "joined_at", "invited_at", "expires_at", "applied_at", "added_at"
+        )
+        val timestampIndices = actualColumns.mapIndexedNotNull { index, col ->
+            if (col in timestampColumns) index else null
+        }.toSet()
+
+        // タイムスタンプ値を変換したデータ
+        val convertedData = data.map { row ->
+            row.mapIndexed { index, value ->
+                if (index in timestampIndices) convertTimestamp(value) else value
+            }
+        }
+
         // MySQLに書き込み
         mysqlProvider.useConnection { conn ->
             val columnList = actualColumns.joinToString(", ")
@@ -164,7 +180,7 @@ class SqliteToMysqlMigrator(
             conn.autoCommit = false
             try {
                 conn.prepareStatement(sql).use { pstmt ->
-                    for (row in data) {
+                    for (row in convertedData) {
                         for (i in row.indices) {
                             pstmt.setObject(i + 1, row[i])
                         }
@@ -204,6 +220,31 @@ class SqliteToMysqlMigrator(
         }
 
         return requested.filter { it in existing }
+    }
+
+    /**
+     * SQLiteのタイムスタンプ値をMySQL互換のjava.sql.Timestampに変換
+     * - エポックミリ秒（Long） → Timestamp
+     * - ISO/datetime文字列 → そのまま
+     * - null → null
+     */
+    private fun convertTimestamp(value: Any?): Any? {
+        if (value == null) return null
+        return when (value) {
+            is Long -> java.sql.Timestamp(value)
+            is Int -> java.sql.Timestamp(value.toLong())
+            is String -> {
+                // 数字だけならエポックミリ秒
+                val asLong = value.toLongOrNull()
+                if (asLong != null) {
+                    java.sql.Timestamp(asLong)
+                } else {
+                    // ISO形式やdatetime形式はそのまま
+                    value
+                }
+            }
+            else -> value
+        }
     }
 
     private fun getValueSafe(rs: ResultSet, index: Int): Any? {
