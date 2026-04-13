@@ -441,7 +441,7 @@ class DatabaseManager(
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_bases (
                         id INTEGER PRIMARY KEY $autoIncrement,
-                        guild_id BIGINT NOT NULL UNIQUE,
+                        guild_id INTEGER NOT NULL UNIQUE,
                         world_name VARCHAR(64) NOT NULL,
                         x DOUBLE NOT NULL,
                         y DOUBLE NOT NULL,
