@@ -16,14 +16,19 @@ class AchievementRepository(private val databaseManager: DatabaseManager) {
      */
     fun save(playerUuid: UUID, achievementId: String): PlayerAchievement {
         return databaseManager.provider.useConnection { conn ->
-            val stmt = conn.prepareStatement(
+            val sql = if (databaseManager.isMysql) {
+                """
+                INSERT IGNORE INTO player_achievements (player_uuid, achievement_id, unlocked_at)
+                VALUES (?, ?, ?)
+                """.trimIndent()
+            } else {
                 """
                 INSERT INTO player_achievements (player_uuid, achievement_id, unlocked_at)
                 VALUES (?, ?, ?)
                 ON CONFLICT(player_uuid, achievement_id) DO NOTHING
-                """.trimIndent(),
-                java.sql.Statement.RETURN_GENERATED_KEYS
-            )
+                """.trimIndent()
+            }
+            val stmt = conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)
             val now = Instant.now()
             stmt.setString(1, playerUuid.toString())
             stmt.setString(2, achievementId)

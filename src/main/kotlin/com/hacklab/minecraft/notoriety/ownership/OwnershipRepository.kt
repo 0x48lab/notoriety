@@ -14,13 +14,24 @@ class OwnershipRepository(
 
     fun setOwner(location: BlockLocation, ownerUuid: UUID) {
         databaseManager.provider.useConnection { conn ->
-            val stmt = conn.prepareStatement("""
+            val sql = if (databaseManager.isMysql) {
+                """
+                INSERT INTO block_ownership (server_id, world, x, y, z, owner_uuid)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    owner_uuid = VALUES(owner_uuid),
+                    placed_at = CURRENT_TIMESTAMP
+                """.trimIndent()
+            } else {
+                """
                 INSERT INTO block_ownership (server_id, world, x, y, z, owner_uuid)
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(server_id, world, x, y, z) DO UPDATE SET
                     owner_uuid = excluded.owner_uuid,
                     placed_at = CURRENT_TIMESTAMP
-            """.trimIndent())
+                """.trimIndent()
+            }
+            val stmt = conn.prepareStatement(sql)
 
             stmt.setString(1, serverId)
             stmt.setString(2, location.world)

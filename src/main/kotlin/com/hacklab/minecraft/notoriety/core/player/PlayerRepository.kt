@@ -37,7 +37,24 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
 
     fun save(data: PlayerData) {
         databaseManager.provider.useConnection { conn ->
-            val stmt = conn.prepareStatement("""
+            val sql = if (databaseManager.isMysql) {
+                """
+                INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    alignment = VALUES(alignment),
+                    pk_count = VALUES(pk_count),
+                    fame = VALUES(fame),
+                    play_time_minutes = VALUES(play_time_minutes),
+                    last_seen = VALUES(last_seen),
+                    locale = VALUES(locale),
+                    red_kills = VALUES(red_kills),
+                    trade_count = VALUES(trade_count),
+                    golem_kills = VALUES(golem_kills),
+                    total_bounty_earned = VALUES(total_bounty_earned)
+                """.trimIndent()
+            } else {
+                """
                 INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(uuid) DO UPDATE SET
@@ -51,7 +68,9 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
                     trade_count = excluded.trade_count,
                     golem_kills = excluded.golem_kills,
                     total_bounty_earned = excluded.total_bounty_earned
-            """.trimIndent())
+                """.trimIndent()
+            }
+            val stmt = conn.prepareStatement(sql)
 
             stmt.setString(1, data.uuid.toString())
             stmt.setInt(2, data.alignment)

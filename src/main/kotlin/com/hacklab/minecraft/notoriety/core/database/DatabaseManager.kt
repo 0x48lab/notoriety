@@ -34,7 +34,7 @@ class DatabaseManager(
         }
     }
 
-    private val isMysql: Boolean get() = configManager.databaseType == "mysql"
+    val isMysql: Boolean get() = configManager.databaseType == "mysql"
     private val autoIncrement: String get() = if (isMysql) "AUTO_INCREMENT" else "AUTOINCREMENT"
 
     private fun createTables() {
