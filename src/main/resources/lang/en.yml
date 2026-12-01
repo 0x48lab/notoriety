@@ -438,6 +438,7 @@ charge:
   paid: "Paid %s gold (Balance: %s gold)"
   insufficient: "Insufficient funds (Required: %s gold, Balance: %s gold)"
   economy_unavailable: "Economy system is not available"
+  refunded: "Teleport failed, refunded %s gold (Balance: %s gold)"
 
 # Admin messages
 admin:

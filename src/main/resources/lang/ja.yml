@@ -438,6 +438,7 @@ charge:
   paid: "%s ゴールドを支払いました（残高: %s ゴールド）"
   insufficient: "所持金が不足しています（必要: %s ゴールド、所持金: %s ゴールド）"
   economy_unavailable: "経済システムが利用できません"
+  refunded: "テレポートに失敗したため %s ゴールドを返金しました（残高: %s ゴールド）"
 
 # Admin messages
 admin:

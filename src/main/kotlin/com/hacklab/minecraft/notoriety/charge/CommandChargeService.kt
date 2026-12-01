@@ -63,6 +63,34 @@ class CommandChargeService(
         return true
     }
 
+    /**
+     * Refund a previous charge when the command failed after payment.
+     * Mirrors the exemptions of [charge] so that exempt players are never paid out.
+     *
+     * @param player The player to refund
+     * @param commandKey Command identifier used for the original charge
+     */
+    fun refund(player: Player, commandKey: String) {
+        if (player.gameMode == GameMode.CREATIVE) return
+
+        val cost = getCost(commandKey)
+        if (cost <= 0.0) return
+        if (!economyService.isAvailable()) return
+
+        if (!economyService.deposit(player.uniqueId, cost)) {
+            logger.warning("CommandCharge: failed to refund $cost to ${player.name} for command '$commandKey'")
+            return
+        }
+
+        val newBalance = economyService.getBalance(player.uniqueId)
+        player.sendMessage(
+            Component.text(i18nManager.get(player.uniqueId, "charge.refunded", "Refunded %s gold (Balance: %s gold)",
+                economyService.format(cost), economyService.format(newBalance)))
+                .color(NamedTextColor.GRAY)
+        )
+        logger.info("CommandCharge: refunded $cost to ${player.name} for command '$commandKey' (balance: $newBalance)")
+    }
+
     fun getCost(commandKey: String): Double =
         configManager.getCommandCharge(commandKey).coerceAtLeast(0.0)
 }
