@@ -255,7 +255,11 @@ class Notoriety : JavaPlugin() {
             trackingDurationSeconds = trackingDurationSeconds,
             maxDistanceBlocks = configManager.getIndirectPkMaxDistanceBlocks()
         )
-        combatTagService = CombatTagService(tagDurationSeconds = trackingDurationSeconds)
+        combatTagService = CombatTagService(
+            tagDurationSeconds = trackingDurationSeconds,
+            selfDefenseDurationSeconds = configManager.getSelfDefenseDurationSeconds(),
+            selfDefenseEnabled = configManager.isSelfDefenseEnabled()
+        )
 
         // NotorietyService（guildServiceは後でcross-module統合で渡す可能性あり）
         notorietyService = NotorietyService(
@@ -717,11 +721,16 @@ class Notoriety : JavaPlugin() {
             }
         }, 72000L, 72000L)
 
-        // 1分ごとのAlignment回復
+        // 1分ごとのAlignment回復・犯罪者タイマー・プレイ時間（オンラインのみ）
         server.scheduler.runTaskTimer(this, Runnable {
+            val recovery = configManager.getAlignmentRecoveryPerMinute()
+            val redRecovery = configManager.getRedRecoveryPerMinute()
+            val postRedAlignment = configManager.getPostRedAlignment()
             playerManager.getOnlinePlayers().forEach { data ->
+                data.playTimeMinutes++
                 val oldColor = data.getNameColor()
-                val stateChanged = data.decayAlignment(1)
+                data.tickCriminalTimer(60)
+                val stateChanged = data.decayAlignment(recovery, redRecovery, postRedAlignment)
                 val newColor = data.getNameColor()
                 if (oldColor != newColor || stateChanged) {
                     Bukkit.getPluginManager().callEvent(

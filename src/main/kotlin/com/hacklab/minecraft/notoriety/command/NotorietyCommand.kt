@@ -14,7 +14,7 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
     internal val zoneCommand by lazy { ZoneCommand(plugin.zoneService!!, plugin.i18nManager) }
 
     // サブコマンドの所属モジュール
-    private val notorietySubCommands = setOf("status", "history", "bounty", "trust", "abandon", "admin", "inspect", "achievements", "ach")
+    private val notorietySubCommands = setOf("status", "history", "bounty", "trust", "abandon", "crime", "admin", "inspect", "achievements", "ach")
     private val territorySubCommands = setOf("guild", "chat", "zone")
 
     private val subCommands: Map<String, SubCommand> by lazy {
@@ -30,6 +30,7 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
             commands["bounty"] = BountyCommand(plugin)
             commands["trust"] = TrustCommand(plugin)
             commands["abandon"] = AbandonCommand(plugin.ownershipService!!)
+            commands["crime"] = CrimeModeCommand(plugin)
             commands["admin"] = AdminCommand(plugin)
             if (plugin.inspectService != null && plugin.inspectionStick != null && plugin.commandChargeService != null) {
                 commands["inspect"] = InspectCommand(plugin.inspectService!!, plugin.inspectionStick!!, plugin.i18nManager, plugin.commandChargeService!!)
@@ -108,6 +109,7 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
             sender.sendMessage("/noty bounty <set|list|check> - Bounty system")
             sender.sendMessage("/noty trust <add|remove|list|check> - Trust system")
             sender.sendMessage("/noty abandon - Abandon ownership of target block")
+            sender.sendMessage("/noty crime [on|off] - Toggle crime mode (OFF = crimes are prevented)")
             sender.sendMessage("/noty inspect [tool] - Inspect mode / Get inspection stick")
             sender.sendMessage("/noty achievements [player] [category] - Achievement list")
             sender.sendMessage("/noty admin ... - Admin commands")

@@ -27,6 +27,7 @@ import org.bukkit.entity.Player
 import org.bukkit.entity.Tameable
 import org.bukkit.entity.Villager
 import org.bukkit.entity.memory.MemoryKey
+import org.bukkit.event.Cancellable
 import org.bukkit.event.entity.EntityDamageEvent
 import java.time.Duration
 import java.time.Instant
@@ -141,6 +142,12 @@ class NotorietyService(
         // Alignment減少
         player.addAlignment(-alignmentPenalty)
 
+        // 他プレイヤーの財産に対する犯罪（窃盗・のぞき見・所有物破壊）は犯罪者タイマーで灰に固定
+        // Alignment がいくら高くても、取引やモンスター討伐で即座に青へ戻れないようにする
+        if (victim != null && victim != criminal && crimeType in CRIMINAL_FLAG_CRIMES) {
+            player.markCriminal(configManager.getCriminalFlagMinutes() * 60)
+        }
+
         // 色変化チェック
         val newColor = player.getNameColor()
         if (oldColor != newColor) {
@@ -202,6 +209,86 @@ class NotorietyService(
             alignmentPenalty = alignmentPenalty,
             committedAt = Instant.now()
         ))
+    }
+
+    // ========== 犯罪者タイマー ==========
+
+    /**
+     * 犯罪者タイマーを設定する（サードパーティAPI用）
+     */
+    fun markCriminal(playerUuid: UUID, durationSeconds: Int = configManager.getCriminalFlagMinutes() * 60) {
+        val data = playerManager.getPlayer(playerUuid) ?: return
+        val oldColor = data.getNameColor()
+        data.markCriminal(durationSeconds)
+        val newColor = data.getNameColor()
+        if (oldColor != newColor) {
+            Bukkit.getPluginManager().callEvent(PlayerColorChangeEvent(playerUuid, oldColor, newColor))
+        }
+        Bukkit.getPlayer(playerUuid)?.let { updateDisplay(it) }
+    }
+
+    // ========== 犯罪防止トグル ==========
+
+    /**
+     * 犯罪行為を未然に防ぐ状態か（犯罪モードOFF）
+     */
+    fun isCrimeBlocked(playerUuid: UUID): Boolean {
+        if (!configManager.isCrimePreventionEnabled()) return false
+        val data = playerManager.getPlayer(playerUuid) ?: return false
+        return !data.crimeModeEnabled
+    }
+
+    /**
+     * 犯罪モードを設定する
+     */
+    fun setCrimeMode(player: Player, enabled: Boolean) {
+        val data = playerManager.getPlayer(player) ?: return
+        data.crimeModeEnabled = enabled
+    }
+
+    /**
+     * 犯罪モードを取得する
+     */
+    fun isCrimeModeEnabled(playerUuid: UUID): Boolean =
+        playerManager.getPlayer(playerUuid)?.crimeModeEnabled == true
+
+    /**
+     * 犯罪にあたる行動で、犯罪モードOFFならイベントを取り消して注意する
+     * @return 取り消した場合 true
+     */
+    fun blockIfCrimePrevented(player: Player, result: CrimeCheckResult, event: Cancellable): Boolean {
+        if (result == CrimeCheckResult.NOT_A_CRIME) return false
+        return blockIfCrimePrevented(player, event)
+    }
+
+    /**
+     * 犯罪モードOFFならイベントを取り消して注意する（犯罪判定済みの呼び出し元用）
+     * @return 取り消した場合 true
+     */
+    fun blockIfCrimePrevented(player: Player, event: Cancellable): Boolean {
+        if (!isCrimeBlocked(player.uniqueId)) return false
+        event.isCancelled = true
+        notifyCrimeBlocked(player)
+        return true
+    }
+
+    /**
+     * 犯罪防止で行動を取り消したことを通知
+     */
+    fun notifyCrimeBlocked(player: Player) {
+        // 行動が取り消された理由は警告OFF設定でも必ず伝える（クールダウンのみ適用）
+        val key = WarningKey(player.uniqueId, "crime_prevention")
+        val now = Instant.now()
+        val last = warningCooldowns[key]
+        if (last != null && Duration.between(last, now).seconds < WARNING_COOLDOWN_SECONDS) return
+        warningCooldowns[key] = now
+        player.sendMessage(
+            i18nManager.get(
+                player.uniqueId,
+                "crime_mode.blocked",
+                "🛡 Crime prevention: this action is a crime, so it was cancelled. Use /noty crime on to allow crimes (penalties apply)."
+            )
+        )
     }
 
     // ========== 善行処理 ==========
@@ -266,6 +353,24 @@ class NotorietyService(
         }
 
         Bukkit.getPlayer(killerUuid)?.let { updateDisplay(it) }
+    }
+
+    // ========== 正当防衛 ==========
+
+    /**
+     * 正当防衛かどうかを判定
+     * defender が aggressor から有効期間内に先制攻撃を受けていれば true
+     */
+    fun isSelfDefense(defender: UUID, aggressor: UUID): Boolean =
+        combatTagService?.isSelfDefense(defender = defender, aggressor = aggressor) == true
+
+    /**
+     * 正当防衛が適用されたことを通知
+     */
+    fun notifySelfDefense(defender: Player, aggressorName: String) {
+        val message = i18nManager.get("self_defense.exempt", "🛡 Self-defense: %s attacked you first, so this is not a crime / PK")
+            .format(aggressorName)
+        defender.sendMessage(message)
     }
 
     // ========== 間接PK処理 ==========
@@ -340,6 +445,9 @@ class NotorietyService(
 
         // 原因プレイヤーが被害者を信頼している場合は処理しない
         if (trustService.isTrusted(victim.uniqueId, killerUuid)) return false
+
+        // 正当防衛: 被害者が先に攻撃してきていた場合は処理しない
+        if (isSelfDefense(defender = killerUuid, aggressor = victim.uniqueId)) return false
 
         // 間接PK処理を実行
         processIndirectPK(killerUuid, victim.uniqueId, deathLocation, causeName)
@@ -540,6 +648,11 @@ class NotorietyService(
             return CrimeCheckResult.NOT_A_CRIME
         }
 
+        // 正当防衛: 被害者が先に攻撃してきていれば反撃は犯罪にならない
+        if (isSelfDefense(defender = attacker.uniqueId, aggressor = victim.uniqueId)) {
+            return CrimeCheckResult.NOT_A_CRIME
+        }
+
         val targetId = "player:${victim.uniqueId}"
 
         if (shouldShowWarning(attacker.uniqueId, targetId)) {
@@ -566,6 +679,11 @@ class NotorietyService(
         val ownerData = playerManager.getPlayer(owner) ?: return CrimeCheckResult.NOT_A_CRIME
 
         if (ownerData.getNameColor() != NameColor.BLUE) {
+            return CrimeCheckResult.NOT_A_CRIME
+        }
+
+        // 正当防衛: 飼い主が先に攻撃してきていれば、そのペットへの反撃も犯罪にならない
+        if (isSelfDefense(defender = attacker.uniqueId, aggressor = owner.uniqueId)) {
             return CrimeCheckResult.NOT_A_CRIME
         }
 
@@ -682,6 +800,9 @@ class NotorietyService(
 /**
  * 犯罪チェックの結果
  */
+/** 犯罪者タイマーの対象となる犯罪（他プレイヤーの財産に対する犯罪） */
+private val CRIMINAL_FLAG_CRIMES = setOf(CrimeType.THEFT, CrimeType.DESTROY)
+
 sealed class CrimeCheckResult {
     /** 犯罪にならない */
     object NOT_A_CRIME : CrimeCheckResult()

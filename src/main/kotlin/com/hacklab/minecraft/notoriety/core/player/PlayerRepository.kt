@@ -27,7 +27,9 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
                     redKills = rs.getInt("red_kills"),
                     tradeCount = rs.getInt("trade_count"),
                     golemKills = rs.getInt("golem_kills"),
-                    totalBountyEarned = rs.getLong("total_bounty_earned")
+                    totalBountyEarned = rs.getLong("total_bounty_earned"),
+                    criminalSecondsRemaining = rs.getInt("criminal_seconds"),
+                    crimeModeEnabled = rs.getInt("crime_mode") != 0
                 )
             } else {
                 null
@@ -39,8 +41,8 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
         databaseManager.provider.useConnection { conn ->
             val sql = if (databaseManager.isMysql) {
                 """
-                INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned, criminal_seconds, crime_mode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                     alignment = VALUES(alignment),
                     pk_count = VALUES(pk_count),
@@ -51,12 +53,14 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
                     red_kills = VALUES(red_kills),
                     trade_count = VALUES(trade_count),
                     golem_kills = VALUES(golem_kills),
-                    total_bounty_earned = VALUES(total_bounty_earned)
+                    total_bounty_earned = VALUES(total_bounty_earned),
+                    criminal_seconds = VALUES(criminal_seconds),
+                    crime_mode = VALUES(crime_mode)
                 """.trimIndent()
             } else {
                 """
-                INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO player_data (uuid, alignment, pk_count, fame, play_time_minutes, last_seen, locale, red_kills, trade_count, golem_kills, total_bounty_earned, criminal_seconds, crime_mode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(uuid) DO UPDATE SET
                     alignment = excluded.alignment,
                     pk_count = excluded.pk_count,
@@ -67,7 +71,9 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
                     red_kills = excluded.red_kills,
                     trade_count = excluded.trade_count,
                     golem_kills = excluded.golem_kills,
-                    total_bounty_earned = excluded.total_bounty_earned
+                    total_bounty_earned = excluded.total_bounty_earned,
+                    criminal_seconds = excluded.criminal_seconds,
+                    crime_mode = excluded.crime_mode
                 """.trimIndent()
             }
             val stmt = conn.prepareStatement(sql)
@@ -83,6 +89,8 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
             stmt.setInt(9, data.tradeCount)
             stmt.setInt(10, data.golemKills)
             stmt.setLong(11, data.totalBountyEarned)
+            stmt.setInt(12, data.criminalSecondsRemaining)
+            stmt.setInt(13, if (data.crimeModeEnabled) 1 else 0)
             stmt.executeUpdate()
         }
     }
@@ -96,12 +104,12 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
     }
 
     /**
-     * 灰色プレイヤーを取得（alignment < 0 かつ pk_count == 0）
+     * 灰色プレイヤーを取得（(alignment < 0 または犯罪者タイマー中) かつ pk_count == 0）
      */
     fun findGrayPlayers(): List<PlayerData> {
         return databaseManager.provider.useConnection { conn ->
             val stmt = conn.prepareStatement(
-                "SELECT * FROM player_data WHERE alignment < 0 AND pk_count = 0 ORDER BY alignment ASC"
+                "SELECT * FROM player_data WHERE (alignment < 0 OR criminal_seconds > 0) AND pk_count = 0 ORDER BY alignment ASC"
             )
             val rs = stmt.executeQuery()
             val players = mutableListOf<PlayerData>()
@@ -141,7 +149,9 @@ class PlayerRepository(private val databaseManager: DatabaseManager) {
             redKills = rs.getInt("red_kills"),
             tradeCount = rs.getInt("trade_count"),
             golemKills = rs.getInt("golem_kills"),
-            totalBountyEarned = rs.getLong("total_bounty_earned")
+            totalBountyEarned = rs.getLong("total_bounty_earned"),
+            criminalSecondsRemaining = rs.getInt("criminal_seconds"),
+            crimeModeEnabled = rs.getInt("crime_mode") != 0
         )
     }
 

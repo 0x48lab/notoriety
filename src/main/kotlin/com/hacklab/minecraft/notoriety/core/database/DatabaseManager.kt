@@ -359,6 +359,20 @@ class DatabaseManager(
                     // Column already exists, ignore
                 }
 
+                // Migration: 犯罪者タイマー（窃盗・のぞき見・所有物破壊で一定時間灰に固定）
+                try {
+                    stmt.executeUpdate("ALTER TABLE player_data ADD COLUMN criminal_seconds INT DEFAULT 0")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
+                // Migration: 犯罪モード（0=犯罪防止、1=犯罪を許可）。既存プレイヤーも含め既定は犯罪防止
+                try {
+                    stmt.executeUpdate("ALTER TABLE player_data ADD COLUMN crime_mode INT DEFAULT 0")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
                 // ===== Feature 006: Territory Chunk Sigil System =====
 
                 // Territory sigils table (1 territory : N sigils)

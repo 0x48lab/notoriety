@@ -34,6 +34,12 @@ class StatusCommand(private val plugin: Notoriety) : SubCommand {
         sender.sendMessage("Alignment: ${data.alignment} (-1000〜+1000)")
         sender.sendMessage("PKCount: ${data.pkCount}")
         sender.sendMessage("Fame: ${data.fame} / 1000")
+        if (data.criminalSecondsRemaining > 0) {
+            val minutes = (data.criminalSecondsRemaining + 59) / 60
+            sender.sendMessage("犯罪者タイマー: 残り約${minutes}分（オンライン中のみ減少。この間は灰）")
+        }
+        val crimeMode = if (data.crimeModeEnabled) "ON（犯罪を許可・ペナルティあり）" else "OFF（犯罪行為は取り消されます）"
+        sender.sendMessage("犯罪モード: $crimeMode")
 
         return true
     }

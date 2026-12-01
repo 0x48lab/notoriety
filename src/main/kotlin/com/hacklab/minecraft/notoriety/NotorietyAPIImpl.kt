@@ -152,6 +152,21 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
         )
     }
 
+    override fun markCriminal(player: UUID) {
+        if (!isNotorietyEnabled) return
+        plugin.notorietyService?.markCriminal(player)
+    }
+
+    override fun getCriminalSecondsRemaining(player: UUID): Int {
+        if (!isNotorietyEnabled) return 0
+        return plugin.playerManager.getPlayer(player)?.criminalSecondsRemaining ?: 0
+    }
+
+    override fun isCrimeBlocked(player: UUID): Boolean {
+        if (!isNotorietyEnabled) return false
+        return plugin.notorietyService?.isCrimeBlocked(player) == true
+    }
+
     override fun getCrimeHistory(player: UUID, limit: Int): List<CrimeRecord> {
         if (!isNotorietyEnabled) return emptyList()
         return plugin.notorietyService?.getHistory(player, 1, limit) ?: emptyList()

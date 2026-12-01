@@ -386,6 +386,16 @@ achievement:
   server_announce: "★ %s unlocked '%s'! ★"
 
 # Indirect PK messages
+crime_mode:
+  blocked: "🛡 Crime prevention: this action is a crime, so it was cancelled. Use /noty crime on to do it intentionally (penalties apply)."
+  enabled: "⚔ Crime mode ON: you can now attack and steal intentionally. Crimes are penalized as usual."
+  disabled: "🛡 Crime mode OFF: actions that would be crimes are now prevented."
+  status_on: "Crime mode: ON (crimes allowed, penalties apply)"
+  status_off: "Crime mode: OFF (crimes are prevented)"
+
+self_defense:
+  exempt: "🛡 Self-defense: %s attacked you first, so this is not a crime / PK"
+
 indirect_pk:
   detected: "⚠ %s indirectly killed %s (%s)"
   cause_lava: "Lava"

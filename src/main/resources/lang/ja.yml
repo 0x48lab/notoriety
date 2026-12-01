@@ -386,6 +386,16 @@ achievement:
   server_announce: "★ %s が『%s』を達成しました！ ★"
 
 # Indirect PK messages
+crime_mode:
+  blocked: "🛡 犯罪防止: この行動は犯罪になるため取り消しました。意図的に行う場合は /noty crime on（ペナルティあり）"
+  enabled: "⚔ 犯罪モード ON: 意図的に攻撃・窃盗などができます。犯罪には通常どおりペナルティがあります。"
+  disabled: "🛡 犯罪モード OFF: 犯罪にあたる行動は未然に取り消されます。"
+  status_on: "犯罪モード: ON（犯罪を許可・ペナルティあり）"
+  status_off: "犯罪モード: OFF（犯罪行為は取り消されます）"
+
+self_defense:
+  exempt: "🛡 正当防衛: %s が先に攻撃してきたため、犯罪・PKになりません"
+
 indirect_pk:
   detected: "⚠ %s が %s を間接的に殺害しました（%s）"
   cause_lava: "マグマ"

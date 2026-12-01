@@ -7,8 +7,10 @@ import com.hacklab.minecraft.notoriety.core.player.PlayerManager
 import com.hacklab.minecraft.notoriety.crime.CrimeType
 import com.hacklab.minecraft.notoriety.reputation.NameColor
 import com.hacklab.minecraft.notoriety.trust.TrustService
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Monster
 import org.bukkit.entity.Player
+import org.bukkit.entity.Projectile
 import org.bukkit.entity.Tameable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -26,21 +28,44 @@ class CombatListener(
 ) : Listener {
 
     /**
+     * ダメージの原因となったプレイヤーを解決する
+     * - 直接攻撃: そのプレイヤー
+     * - 飛び道具（矢、トライデント、ポーション等）: 射手
+     * - テイムされた動物（狼等）: 飼い主
+     * 0ダメージの飛び道具（雪玉・卵など）は攻撃として扱わない
+     * 自分自身へのダメージは null
+     */
+    private fun resolveAttacker(event: EntityDamageByEntityEvent): Player? {
+        val attacker = when (val damager: Entity = event.damager) {
+            is Player -> damager
+            is Projectile -> {
+                if (event.damage <= 0.0) return null
+                damager.shooter as? Player
+            }
+            is Tameable -> damager.owner as? Player
+            else -> null
+        } ?: return null
+        if (attacker.uniqueId == event.entity.uniqueId) return null
+        return attacker
+    }
+
+    /**
      * プレイヤー攻撃時の警告表示（犯罪判定より先に実行）
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPlayerDamageWarning(event: EntityDamageByEntityEvent) {
-        val attacker = event.damager as? Player ?: return
         val victim = event.entity as? Player ?: return
+        val attacker = resolveAttacker(event) ?: return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkPlayerAttackCrime(attacker, victim)
+        // 犯罪モードOFFなら攻撃を取り消して注意
+        notorietyService.blockIfCrimePrevented(attacker, notorietyService.checkPlayerAttackCrime(attacker, victim), event)
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onPlayerDamage(event: EntityDamageByEntityEvent) {
-        val attacker = event.damager as? Player ?: return
         val victim = event.entity as? Player ?: return
+        val attacker = resolveAttacker(event) ?: return
 
         // 戦闘タグを記録（間接PK検知用）
         // ノックバックの有無を判定（ダメージ > 0 ならノックバックが発生する可能性がある）
@@ -66,18 +91,26 @@ class CombatListener(
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPetDamageWarning(event: EntityDamageByEntityEvent) {
-        val attacker = event.damager as? Player ?: return
         val pet = event.entity as? Tameable ?: return
+        val attacker = resolveAttacker(event) ?: return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkPetAttackCrime(attacker, pet)
+        // 犯罪モードOFFなら攻撃を取り消して注意
+        notorietyService.blockIfCrimePrevented(attacker, notorietyService.checkPetAttackCrime(attacker, pet), event)
     }
 
     // ペット攻撃判定
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onPetDamage(event: EntityDamageByEntityEvent) {
-        val attacker = event.damager as? Player ?: return
         val pet = event.entity as? Tameable ?: return
+        val attacker = resolveAttacker(event) ?: return
+
+        // ペットへの攻撃は飼い主への先制攻撃として記録（飼い主の反撃を正当防衛にする）
+        if (pet.isTamed) {
+            pet.owner?.uniqueId?.let { ownerId ->
+                combatTagService?.recordAggression(aggressor = attacker.uniqueId, victim = ownerId)
+            }
+        }
 
         // 犯罪判定
         when (val result = notorietyService.checkPetAttackCrime(attacker, pet)) {
@@ -120,7 +153,14 @@ class CombatListener(
             // 被害者が加害者を信頼していれば犯罪・PKにならない
             val isTrusted = trustService.isTrusted(victim.uniqueId, killer.uniqueId)
 
-            if (!isTrusted) {
+            // 正当防衛: 青の被害者が先に攻撃してきていた場合はPKにならない
+            // （灰・赤の被害者は元々PKにならないので、報酬処理を妨げないよう青のみ対象）
+            val isSelfDefense = victimData.getNameColor() == NameColor.BLUE &&
+                notorietyService.isSelfDefense(defender = killer.uniqueId, aggressor = victim.uniqueId)
+
+            if (isSelfDefense) {
+                notorietyService.notifySelfDefense(killer, victim.name)
+            } else if (!isTrusted) {
                 // PK判定と報酬処理
                 notorietyService.onPlayerKill(killer.uniqueId, victim.uniqueId)
 
@@ -143,6 +183,9 @@ class CombatListener(
                 )
             }
         }
+
+        // 死亡したプレイヤーが関わる先制攻撃記録をクリア（リスポーン後に持ち越さない）
+        combatTagService?.clearAggressions(victim.uniqueId)
 
         notorietyService.updateDisplay(victim)
     }

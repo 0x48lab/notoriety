@@ -29,6 +29,14 @@ interface NotorietyAPI {
     /** ローカライズ済み称号を取得 */
     fun getLocalizedTitle(player: UUID): String?
 
+    // === 犯罪者タイマー・犯罪防止トグル ===
+    /** 犯罪者タイマーを設定する（Alignment に関係なく一定時間灰に固定。秒数は config の既定値） */
+    fun markCriminal(player: UUID)
+    /** 犯罪者タイマーの残り秒数（0 なら非適用） */
+    fun getCriminalSecondsRemaining(player: UUID): Int
+    /** 犯罪防止中（犯罪モードOFF）か。true の間、犯罪行為は取り消すべき */
+    fun isCrimeBlocked(player: UUID): Boolean
+
     // === 所有権操作 ===
     fun getBlockOwner(location: Location): UUID?
     fun setBlockOwner(location: Location, owner: UUID)
