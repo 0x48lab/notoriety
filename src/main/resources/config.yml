@@ -1,5 +1,20 @@
 # Notoriety Configuration
 
+# Module toggle (enable/disable entire feature sets)
+# Both default to true for backwards compatibility
+modules:
+  # Reputation system: alignment, PK count, fame, ownership, trust, crime,
+  # combat, village/golem, bounty, hazard detection, inspect, achievements
+  notoriety: true
+  # Territory system: guilds, territory/sigils, protected zones, chat
+  territory: true
+
+# Server identification (for multi-server environments sharing the same database)
+# Each server must have a unique ID when sharing a database
+# Default: "default" (single-server setup)
+server:
+  id: "default"
+
 # Language setting (ja or en)
 locale: ja
 
@@ -50,6 +65,41 @@ indirect-pk:
     piston: false  # P3: Future implementation
     water: false   # P3: Future implementation
 
+# Self-defense settings
+# If a player was attacked first, hitting back / killing the aggressor is not a crime / PK
+self-defense:
+  # Enable/disable self-defense exemption
+  enabled: true
+  # How long (seconds) the defender stays exempt after the last exchange of blows
+  # (the timer is refreshed by both the aggressor's attacks and the defender's counter-attacks)
+  duration-seconds: 120
+
+# Criminal flag
+# Theft (chests / player bags), snooping and destroying other players' property
+# force the criminal GRAY for this long, regardless of alignment.
+# Counts down only while the player is online. Repeating the crime refreshes it.
+criminal-flag:
+  duration-minutes: 30
+
+# Crime prevention toggle (like the classic MMORPG criminal-action toggle)
+# Each player toggles with /noty crime [on|off]. Default for everyone is OFF (prevention).
+#   OFF: actions that would be crimes (stealing, attacking blue players, breaking owned blocks,
+#        attacking villagers, snooping, ...) are cancelled with a notice.
+#   ON : crimes can be committed intentionally, with the normal penalties.
+# Hitting back an aggressor (self-defense) and attacking gray/red players are never blocked.
+crime-prevention:
+  enabled: true
+
+# Alignment recovery (per minute, online only)
+alignment-recovery:
+  # Gray / blue alignment moves toward 0 by this amount every minute
+  per-minute: 1
+  # Red alignment recovers by this amount every minute (-1000 -> 0 in ~111 min)
+  red-per-minute: 9
+  # Alignment set when a red player's PK count drops (gray period length; -60 = ~60 min)
+  # 1 PK: red ~111 min + gray ~60 min = ~3 hours online (~3 days at 1 hour/day)
+  post-red-alignment: -60
+
 # Command charges (cost in gold to use each command, 0 = free)
 command-charges:
   ec: 5              # /ec - Open Ender Chest remotely
@@ -60,6 +110,10 @@ command-charges:
 database:
   # Database type: sqlite or mysql
   type: sqlite
+
+  # Migrate data from SQLite to MySQL on startup (one-time)
+  # Set to true, restart, then set back to false
+  migrate-from-sqlite: false
 
   # SQLite settings (used when type: sqlite)
   sqlite:

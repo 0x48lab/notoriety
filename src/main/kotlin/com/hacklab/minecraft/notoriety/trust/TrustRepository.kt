@@ -85,10 +85,21 @@ class TrustRepository(private val databaseManager: DatabaseManager) {
 
     fun setTrustState(truster: UUID, trusted: UUID, state: TrustState) {
         databaseManager.provider.useConnection { conn ->
-            val stmt = conn.prepareStatement("""
-                INSERT OR REPLACE INTO player_trust (truster_uuid, trusted_uuid, state)
+            // SQLiteの INSERT OR REPLACE はMySQL非対応のため、DB種別で分岐する
+            val sql = if (databaseManager.isMysql) {
+                """
+                INSERT INTO player_trust (truster_uuid, trusted_uuid, state)
                 VALUES (?, ?, ?)
-            """.trimIndent())
+                ON DUPLICATE KEY UPDATE state = VALUES(state)
+                """.trimIndent()
+            } else {
+                """
+                INSERT INTO player_trust (truster_uuid, trusted_uuid, state)
+                VALUES (?, ?, ?)
+                ON CONFLICT(truster_uuid, trusted_uuid) DO UPDATE SET state = excluded.state
+                """.trimIndent()
+            }
+            val stmt = conn.prepareStatement(sql)
             stmt.setString(1, truster.toString())
             stmt.setString(2, trusted.toString())
             stmt.setString(3, state.name)

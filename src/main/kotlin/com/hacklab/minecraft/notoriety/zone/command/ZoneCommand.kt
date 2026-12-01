@@ -2,26 +2,18 @@ package com.hacklab.minecraft.notoriety.zone.command
 
 import com.hacklab.minecraft.notoriety.command.SubCommand
 import com.hacklab.minecraft.notoriety.core.i18n.I18nManager
-import com.hacklab.minecraft.notoriety.zone.model.ZoneSelection
 import com.hacklab.minecraft.notoriety.zone.service.ZoneCreateResult
 import com.hacklab.minecraft.notoriety.zone.service.ZoneService
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemStack
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 class ZoneCommand(
     private val zoneService: ZoneService,
     private val i18n: I18nManager
 ) : SubCommand {
-
-    val selections = ConcurrentHashMap<UUID, ZoneSelection>()
 
     override fun execute(sender: CommandSender, args: Array<out String>): Boolean {
         if (!sender.hasPermission("notoriety.admin")) {
@@ -30,7 +22,7 @@ class ZoneCommand(
         }
 
         if (args.isEmpty()) {
-            i18n.send(sender, "zone.usage", "Usage: /noty zone <create|remove|list|info|tool>")
+            i18n.send(sender, "zone.usage", "Usage: /noty zone <create|remove|list|info>")
             return true
         }
 
@@ -39,9 +31,8 @@ class ZoneCommand(
             "remove" -> handleRemove(sender, args)
             "list" -> handleList(sender)
             "info" -> handleInfo(sender, args)
-            "tool" -> handleTool(sender)
             else -> {
-                i18n.send(sender, "zone.usage", "Usage: /noty zone <create|remove|list|info|tool>")
+                i18n.send(sender, "zone.usage", "Usage: /noty zone <create|remove|list|info>")
                 true
             }
         }
@@ -75,32 +66,23 @@ class ZoneCommand(
                 return true
             }
         } else {
-            // Selection-based creation
-            val selection = selections[player.uniqueId]
-            val pos1 = selection?.pos1
-            val pos2 = selection?.pos2
-
-            if (pos1 == null || pos2 == null) {
-                i18n.sendError(player, "zone.no_selection", "座標が選択されていません。ゾーンツールで2点を選択してください")
+            // WorldEditの選択範囲から取得
+            val selection = getWorldEditSelection(player)
+            if (selection == null) {
+                i18n.sendError(player, "zone.no_selection", "WorldEditで範囲を選択してください（木の斧で左クリック・右クリック）")
                 return true
             }
 
-            if (pos1.world != pos2.world) {
-                i18n.sendError(player, "zone.no_selection", "2点は同じワールドで選択してください")
-                return true
-            }
-
-            worldName = pos1.world
-            x1 = pos1.x; y1 = pos1.y; z1 = pos1.z
-            x2 = pos2.x; y2 = pos2.y; z2 = pos2.z
+            val (p1, p2) = selection
+            worldName = p1.world?.name ?: player.world.name
+            x1 = p1.blockX; y1 = p1.blockY; z1 = p1.blockZ
+            x2 = p2.blockX; y2 = p2.blockY; z2 = p2.blockZ
         }
 
         val result = zoneService.createZone(name, worldName, x1, y1, z1, x2, y2, z2, player.uniqueId)
 
         when (result) {
             ZoneCreateResult.SUCCESS -> {
-                // Clear selection after creation
-                selections.remove(player.uniqueId)
                 val minX = minOf(x1, x2); val minY = minOf(y1, y2); val minZ = minOf(z1, z2)
                 val maxX = maxOf(x1, x2); val maxY = maxOf(y1, y2); val maxZ = maxOf(z1, z2)
                 i18n.sendSuccess(player, "zone.created",
@@ -116,6 +98,54 @@ class ZoneCommand(
         }
 
         return true
+    }
+
+    /**
+     * WorldEditのプレイヤー選択範囲を取得（リフレクション使用、WorldEdit依存不要）
+     */
+    private fun getWorldEditSelection(player: Player): Pair<org.bukkit.Location, org.bukkit.Location>? {
+        return try {
+            Bukkit.getPluginManager().getPlugin("WorldEdit")
+                ?: Bukkit.getPluginManager().getPlugin("FastAsyncWorldEdit")
+                ?: return null
+
+            val adapterClass = Class.forName("com.sk89q.worldedit.bukkit.BukkitAdapter")
+            val adaptMethod = adapterClass.getMethod("adapt", Player::class.java)
+            val bukkitPlayer = adaptMethod.invoke(null, player)
+
+            val weClass = Class.forName("com.sk89q.worldedit.WorldEdit")
+            val getInstance = weClass.getMethod("getInstance")
+            val weInstance = getInstance.invoke(null)
+
+            val sessionManager = weInstance.javaClass.getMethod("getSessionManager").invoke(weInstance)
+            val getSession = sessionManager.javaClass.getMethod("get", Class.forName("com.sk89q.worldedit.extension.platform.Actor"))
+            val session = getSession.invoke(sessionManager, bukkitPlayer)
+
+            val getWorld = bukkitPlayer.javaClass.getMethod("getWorld")
+            val weWorld = getWorld.invoke(bukkitPlayer)
+
+            val getRegionSelector = session.javaClass.getMethod("getRegionSelector", Class.forName("com.sk89q.worldedit.world.World"))
+            val selector = getRegionSelector.invoke(session, weWorld)
+
+            val isDefined = selector.javaClass.getMethod("isDefined").invoke(selector) as Boolean
+            if (!isDefined) return null
+
+            val region = selector.javaClass.getMethod("getRegion").invoke(selector)
+            val min = region.javaClass.getMethod("getMinimumPoint").invoke(region)
+            val max = region.javaClass.getMethod("getMaximumPoint").invoke(region)
+
+            val x = min.javaClass.getMethod("x")
+            val y = min.javaClass.getMethod("y")
+            val z = min.javaClass.getMethod("z")
+
+            val world = player.world
+            Pair(
+                org.bukkit.Location(world, (x.invoke(min) as Number).toDouble(), (y.invoke(min) as Number).toDouble(), (z.invoke(min) as Number).toDouble()),
+                org.bukkit.Location(world, (x.invoke(max) as Number).toDouble(), (y.invoke(max) as Number).toDouble(), (z.invoke(max) as Number).toDouble())
+            )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun handleRemove(sender: CommandSender, args: Array<out String>): Boolean {
@@ -176,22 +206,11 @@ class ZoneCommand(
         return true
     }
 
-    private fun handleTool(sender: CommandSender): Boolean {
-        val player = sender as? Player ?: run {
-            sender.sendMessage("This command can only be used by players")
-            return true
-        }
-
-        player.inventory.addItem(ItemStack(Material.WOODEN_AXE))
-        i18n.sendSuccess(player, "zone.tool_given", "ゾーンツールを取得しました")
-        return true
-    }
-
     override fun tabComplete(sender: CommandSender, args: Array<out String>): List<String> {
         if (!sender.hasPermission("notoriety.admin")) return emptyList()
 
         return when (args.size) {
-            1 -> listOf("create", "remove", "list", "info", "tool")
+            1 -> listOf("create", "remove", "list", "info")
                 .filter { it.startsWith(args[0].lowercase()) }
             2 -> when (args[0].lowercase()) {
                 "remove", "info" -> zoneService.getAllZones().map { it.name }

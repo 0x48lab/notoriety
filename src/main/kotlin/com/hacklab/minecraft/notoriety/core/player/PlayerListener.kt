@@ -1,6 +1,7 @@
 package com.hacklab.minecraft.notoriety.core.player
 
 import com.hacklab.minecraft.notoriety.NotorietyService
+import com.hacklab.minecraft.notoriety.core.module.ModuleRegistry
 import com.hacklab.minecraft.notoriety.reputation.TeamManager
 import com.hacklab.minecraft.notoriety.village.VillagerService
 import org.bukkit.event.EventHandler
@@ -12,9 +13,10 @@ import java.time.Instant
 
 class PlayerListener(
     private val playerManager: PlayerManager,
-    private val notorietyService: NotorietyService,
-    private val teamManager: TeamManager,
-    private val villagerService: VillagerService? = null
+    private val notorietyService: NotorietyService? = null,
+    private val teamManager: TeamManager? = null,
+    private val villagerService: VillagerService? = null,
+    private val moduleRegistry: ModuleRegistry? = null
 ) : Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -25,8 +27,29 @@ class PlayerListener(
         val data = playerManager.loadPlayer(player.uniqueId)
         data.lastSeen = Instant.now()
 
-        // 表示を更新
-        notorietyService.updateDisplay(player)
+        // 名声モジュール有効時のみ表示更新
+        notorietyService?.updateDisplay(player)
+
+        // 領域モジュール有効時のみギルドタグ更新
+        moduleRegistry?.guildProvider?.let { provider ->
+            val tag = provider.getGuildTag(player.uniqueId)
+            if (tag != null && teamManager != null) {
+                // ギルドタグはTeamManagerのupdatePlayerTeam内で処理される
+                // notorietyServiceがnullの場合はギルドタグのみ更新
+                if (notorietyService == null) {
+                    teamManager.updatePlayerTeamGuildTagOnly(player, tag, provider.getGuildTagColor(player.uniqueId))
+                }
+            }
+        }
+    }
+
+    /**
+     * ログイン時に犯罪モード（ON/OFF）を通知
+     * データロード（LOWEST）と他プラグインの参加メッセージの後に出すため MONITOR
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onPlayerJoinNotifyCrimeMode(event: PlayerJoinEvent) {
+        notorietyService?.notifyCrimeModeOnJoin(event.player)
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -38,10 +61,10 @@ class PlayerListener(
         playerManager.unloadPlayer(uuid)
 
         // Teamから削除
-        teamManager.removePlayerTeam(player)
+        teamManager?.removePlayerTeam(player)
 
         // プレイヤー関連のキャッシュを削除
-        notorietyService.cleanupPlayer(uuid)
+        notorietyService?.cleanupPlayer(uuid)
         villagerService?.cleanupPlayer(uuid)
     }
 }

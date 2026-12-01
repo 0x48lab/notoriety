@@ -16,6 +16,7 @@ data class TerritorySigil(
     val x: Double,
     val y: Double,
     val z: Double,
+    var mobSpawnEnabled: Boolean = false,
     val createdAt: Instant = Instant.now()
 ) {
     /** シギルのLocation */

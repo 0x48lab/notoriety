@@ -4,6 +4,7 @@ import com.hacklab.minecraft.notoriety.chat.model.ChatMode
 import com.hacklab.minecraft.notoriety.chat.model.PlayerChatSettings
 import com.hacklab.minecraft.notoriety.chat.repository.ChatSettingsRepository
 import com.hacklab.minecraft.notoriety.core.player.PlayerManager
+import com.hacklab.minecraft.notoriety.core.provider.ReputationProvider
 import com.hacklab.minecraft.notoriety.guild.model.Guild
 import com.hacklab.minecraft.notoriety.guild.service.GuildService
 import com.hacklab.minecraft.notoriety.reputation.NameColor
@@ -17,7 +18,7 @@ class ChatService(
     private val chatSettingsRepository: ChatSettingsRepository,
     private val guildService: GuildService,
     private val playerManager: PlayerManager,
-    private val titleProvider: (UUID) -> String?  // NotorietyService.getLocalizedTitle
+    private val reputationProvider: ReputationProvider? = null
 ) {
     companion object {
         const val LOCAL_CHAT_RANGE = 50.0
@@ -206,10 +207,10 @@ class ChatService(
         val builder = Component.text()
 
         // 称号を追加（ローカライズ済み）
-        val title = titleProvider(player.uniqueId)
+        val title = reputationProvider?.getLocalizedTitle(player.uniqueId)
         if (title != null) {
-            val data = playerManager.getPlayer(player)
-            val titleColor = when (data?.getNameColor()) {
+            val nameColor = reputationProvider?.getNameColor(player.uniqueId)
+            val titleColor = when (nameColor) {
                 NameColor.BLUE -> NamedTextColor.AQUA
                 NameColor.GRAY -> NamedTextColor.GRAY
                 NameColor.RED -> NamedTextColor.DARK_RED
@@ -230,8 +231,8 @@ class ChatService(
      * プレイヤーの名前色を取得
      */
     private fun getPlayerNameColor(player: Player): NamedTextColor {
-        val data = playerManager.getPlayer(player) ?: return NamedTextColor.BLUE
-        return data.getNameColor().chatColor
+        return reputationProvider?.getNameColor(player.uniqueId)?.chatColor
+            ?: NamedTextColor.WHITE
     }
 
     fun getLocalRecipients(player: Player): Set<Player> {

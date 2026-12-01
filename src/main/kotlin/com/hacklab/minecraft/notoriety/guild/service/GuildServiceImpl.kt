@@ -1,5 +1,8 @@
 package com.hacklab.minecraft.notoriety.guild.service
 
+import com.hacklab.minecraft.notoriety.core.provider.GuildInfo
+import com.hacklab.minecraft.notoriety.core.provider.GuildProvider
+import com.hacklab.minecraft.notoriety.core.provider.TrustProvider
 import com.hacklab.minecraft.notoriety.guild.cache.GuildCache
 import com.hacklab.minecraft.notoriety.guild.display.GuildTagManager
 import com.hacklab.minecraft.notoriety.guild.event.*
@@ -8,8 +11,8 @@ import com.hacklab.minecraft.notoriety.guild.repository.GuildApplicationReposito
 import com.hacklab.minecraft.notoriety.guild.repository.GuildInvitationRepository
 import com.hacklab.minecraft.notoriety.guild.repository.GuildMembershipRepository
 import com.hacklab.minecraft.notoriety.guild.repository.GuildRepository
-import com.hacklab.minecraft.notoriety.trust.TrustService
 import com.hacklab.minecraft.notoriety.trust.TrustState
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 import java.time.Instant
@@ -22,10 +25,10 @@ class GuildServiceImpl(
     private val membershipRepository: GuildMembershipRepository,
     private val invitationRepository: GuildInvitationRepository,
     private val applicationRepository: GuildApplicationRepository,
-    private val trustService: TrustService,
+    private val trustProvider: TrustProvider?,
     private val guildCache: GuildCache,
     private val guildTagManager: GuildTagManager
-) : GuildService {
+) : GuildService, GuildProvider {
 
     companion object {
         // 日本語（漢字・ひらがな・カタカナ）、英数字、スペース、アンダースコア、ハイフンを許可
@@ -832,44 +835,71 @@ class GuildServiceImpl(
         return membershipRepository.areInSameGuild(player1, player2)
     }
 
+    override fun isSameGuild(player1: UUID, player2: UUID): Boolean {
+        return areInSameGuild(player1, player2)
+    }
+
     override fun isAccessAllowed(owner: UUID, accessor: UUID): Boolean {
         // 同じプレイヤーなら許可
         if (owner == accessor) return true
 
-        // 信頼状態を確認
-        val trustState = trustService.getTrustState(owner, accessor)
-        when (trustState) {
-            TrustState.TRUST -> return true
-            TrustState.DISTRUST -> return false
-            null -> {
-                // UNSET: ギルドメンバーならアクセス許可
-                return areInSameGuild(owner, accessor)
+        // 信頼状態を確認（TrustProvider がない場合はギルド判定のみ）
+        trustProvider?.let { provider ->
+            val trustState = provider.getTrustState(owner, accessor)
+            when (trustState) {
+                TrustState.TRUST -> return true
+                TrustState.DISTRUST -> return false
+                null -> { /* UNSET: fall through to guild check */ }
             }
         }
+        // UNSET or no TrustProvider: ギルドメンバーならアクセス許可
+        return areInSameGuild(owner, accessor)
     }
 
     override fun canTakeFromContainer(owner: UUID, accessor: UUID): Boolean {
         // 同じプレイヤーなら許可
         if (owner == accessor) return true
 
-        // DISTRUSTの場合のみ取り出し不可
-        // TRUST → 取り出し可能（犯罪なし）
-        // 未設定 → 取り出し可能（犯罪になる）
-        // DISTRUST → 取り出し不可
-        val trustState = trustService.getTrustState(owner, accessor)
+        // DISTRUSTの場合のみ取り出し不可（TrustProvider がない場合は許可）
+        val trustState = trustProvider?.getTrustState(owner, accessor)
         return trustState != TrustState.DISTRUST
     }
 
     override fun setTrustState(truster: UUID, trusted: UUID, state: TrustState) {
-        trustService.setTrustState(truster, trusted, state)
+        trustProvider?.setTrustState(truster, trusted, state)
     }
 
     override fun removeTrustState(truster: UUID, trusted: UUID) {
-        trustService.removeTrustState(truster, trusted)
+        trustProvider?.removeTrustState(truster, trusted)
     }
 
     override fun getTrustState(truster: UUID, trusted: UUID): TrustState? {
-        return trustService.getTrustState(truster, trusted)
+        return trustProvider?.getTrustState(truster, trusted)
+    }
+
+    // === GuildProvider implementation ===
+
+    override fun getGuildForPlayer(playerUuid: UUID): GuildInfo? {
+        val membership = getMembership(playerUuid) ?: return null
+        val guild = getGuild(membership.guildId) ?: return null
+        return GuildInfo(
+            id = guild.id,
+            name = guild.name,
+            tag = guild.tag,
+            tagColor = guild.tagColor.name
+        )
+    }
+
+    override fun getGuildTag(playerUuid: UUID): String? {
+        val membership = getMembership(playerUuid) ?: return null
+        val guild = getGuild(membership.guildId) ?: return null
+        return guild.tag
+    }
+
+    override fun getGuildTagColor(playerUuid: UUID): NamedTextColor? {
+        val membership = getMembership(playerUuid) ?: return null
+        val guild = getGuild(membership.guildId) ?: return null
+        return guild.tagColor.namedTextColor
     }
 
     // === ヘルパーメソッド ===

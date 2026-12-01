@@ -86,10 +86,24 @@ class GuildHomeCommand(
     }
 
     private fun teleportToBase(player: Player, guildId: Long): Boolean {
+        val uuid = player.uniqueId
+
+        // クールダウンチェックを課金前に実行（お金だけ取られるバグ防止）
+        val cooldownCheck = sigilService.checkCooldown(uuid)
+        if (cooldownCheck != null) {
+            player.sendError(i18n.get(uuid, "guild.base_cooldown", "テレポートのクールダウン中です（残り%d秒）",
+                cooldownCheck.remainingSeconds))
+            return true
+        }
+
         if (!chargeService.charge(player, "guild-home")) return true
 
-        val uuid = player.uniqueId
         val result = guildBaseService.teleportToBase(player, guildId)
+
+        // テレポートに失敗した場合は返金（拠点未設定・ワールド消失・安全地点なし等）
+        if (result !is TeleportResult.BaseSuccess) {
+            chargeService.refund(player, "guild-home")
+        }
 
         when (result) {
             is TeleportResult.BaseSuccess -> {
@@ -118,11 +132,24 @@ class GuildHomeCommand(
     }
 
     private fun teleportToSigil(player: Player, guildId: Long, sigilName: String): Boolean {
-        if (!chargeService.charge(player, "guild-home")) return true
-
         val uuid = player.uniqueId
 
+        // クールダウンチェックを課金前に実行（お金だけ取られるバグ防止）
+        val cooldownCheck = sigilService.checkCooldown(uuid)
+        if (cooldownCheck != null) {
+            player.sendError(i18n.get(uuid, "guild.home_cooldown", "クールダウン中です（残り%d秒）",
+                cooldownCheck.remainingSeconds))
+            return true
+        }
+
+        if (!chargeService.charge(player, "guild-home")) return true
+
         val result = sigilService.teleportToSigilByName(player, guildId, sigilName)
+
+        // テレポートに失敗した場合は返金（シギル名の打ち間違い・安全地点なし等）
+        if (result !is TeleportResult.Success) {
+            chargeService.refund(player, "guild-home")
+        }
 
         when (result) {
             is TeleportResult.Success -> {

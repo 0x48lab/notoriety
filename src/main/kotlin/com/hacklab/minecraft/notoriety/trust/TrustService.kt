@@ -1,8 +1,9 @@
 package com.hacklab.minecraft.notoriety.trust
 
+import com.hacklab.minecraft.notoriety.core.provider.TrustProvider
 import java.util.*
 
-class TrustService(private val repository: TrustRepository) {
+class TrustService(private val repository: TrustRepository) : TrustProvider {
 
     fun addTrust(truster: UUID, trusted: UUID) {
         repository.setTrustState(truster, trusted, TrustState.TRUST)
@@ -12,7 +13,7 @@ class TrustService(private val repository: TrustRepository) {
         repository.removeTrust(truster, trusted)
     }
 
-    fun isTrusted(owner: UUID, accessor: UUID): Boolean {
+    override fun isTrusted(owner: UUID, accessor: UUID): Boolean {
         return repository.getTrustState(owner, accessor) == TrustState.TRUST
     }
 
@@ -40,21 +41,21 @@ class TrustService(private val repository: TrustRepository) {
      * 信頼状態を取得
      * @return TrustState（TRUST, DISTRUST）またはnull（UNSET = レコードなし）
      */
-    fun getTrustState(owner: UUID, accessor: UUID): TrustState? {
+    override fun getTrustState(owner: UUID, accessor: UUID): TrustState? {
         return repository.getTrustState(owner, accessor)
     }
 
     /**
      * 信頼状態を設定（TRUST または DISTRUST）
      */
-    fun setTrustState(owner: UUID, accessor: UUID, state: TrustState) {
+    override fun setTrustState(owner: UUID, accessor: UUID, state: TrustState) {
         repository.setTrustState(owner, accessor, state)
     }
 
     /**
      * 信頼設定を解除（UNSET に戻す = レコード削除）
      */
-    fun removeTrustState(owner: UUID, accessor: UUID) {
+    override fun removeTrustState(owner: UUID, accessor: UUID) {
         repository.removeTrust(owner, accessor)
     }
 

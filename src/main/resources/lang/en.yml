@@ -281,15 +281,19 @@ territory:
   mobspawn_no_territory: "Your guild has no territory"
   mobspawn_status_enabled: "enabled"
   mobspawn_status_disabled: "disabled"
-  mobspawn_current_status: "Monster spawn in territory: %s"
-  mobspawn_usage: "Usage: /guild territory mobspawn <on|off>"
+  mobspawn_status_header: "=== Monster Spawn Settings ==="
+  mobspawn_no_sigils: "No sigils found"
+  mobspawn_usage_sigil: "Usage: /guild territory mobspawn <on|off> [sigil_name]"
   mobspawn_not_master: "Only the guild master can change mob spawn settings"
   mobspawn_invalid_arg: "Invalid argument. Use 'on' or 'off'"
-  mobspawn_enabled: "Monster spawn in territory has been enabled"
-  mobspawn_disabled: "Monster spawn in territory has been disabled"
+  mobspawn_sigil_not_found: "Sigil '%s' not found"
+  mobspawn_sigil_enabled: "Monster spawn for sigil '%s' has been enabled"
+  mobspawn_sigil_disabled: "Monster spawn for sigil '%s' has been disabled"
+  mobspawn_all_enabled: "Monster spawn for all sigils has been enabled"
+  mobspawn_all_disabled: "Monster spawn for all sigils has been disabled"
   mobspawn_failed: "Failed to update mob spawn settings"
-  usage_mobspawn_cmd: "/guild territory mobspawn <on|off>"
-  usage_mobspawn_desc: " - Toggle monster spawn in territory"
+  usage_mobspawn_cmd: "/guild territory mobspawn <on|off> [sigil_name]"
+  usage_mobspawn_desc: " - Toggle monster spawn per sigil"
 
 # Achievement messages
 achievement:
@@ -382,6 +386,18 @@ achievement:
   server_announce: "★ %s unlocked '%s'! ★"
 
 # Indirect PK messages
+crime_mode:
+  blocked: "🛡 Crime prevention: this action is a crime, so it was cancelled. Use /noty crime on to do it intentionally (penalties apply)."
+  enabled: "⚔ Crime mode ON: you can now attack and steal intentionally. Crimes are penalized as usual."
+  disabled: "🛡 Crime mode OFF: actions that would be crimes are now prevented."
+  status_on: "Crime mode: ON (crimes allowed, penalties apply)"
+  status_off: "Crime mode: OFF (crimes are prevented)"
+  join_on: "⚔ Crime mode: ON - attacking/stealing is a crime and is penalized (/noty crime off to prevent)"
+  join_off: "🛡 Crime mode: OFF - actions that would be crimes are cancelled (/noty crime on to allow)"
+
+self_defense:
+  exempt: "🛡 Self-defense: %s attacked you first, so this is not a crime / PK"
+
 indirect_pk:
   detected: "⚠ %s indirectly killed %s (%s)"
   cause_lava: "Lava"
@@ -434,6 +450,7 @@ charge:
   paid: "Paid %s gold (Balance: %s gold)"
   insufficient: "Insufficient funds (Required: %s gold, Balance: %s gold)"
   economy_unavailable: "Economy system is not available"
+  refunded: "Teleport failed, refunded %s gold (Balance: %s gold)"
 
 # Admin messages
 admin:
@@ -449,3 +466,7 @@ admin:
     /noty admin listgray - List gray players
     /noty admin listred - List red players
     /noty admin <player> <alignment|fame|pk> <set|add> <value>
+
+# Module toggle
+module:
+  disabled: "This feature is disabled"

@@ -9,11 +9,17 @@ import java.util.*
 
 class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
 
+    private val isNotorietyEnabled: Boolean
+        get() = plugin.moduleRegistry.isNotorietyEnabled
+
     // === Alignment ===
-    override fun getAlignment(player: UUID): Int =
-        plugin.playerManager.getPlayer(player)?.alignment ?: 0
+    override fun getAlignment(player: UUID): Int {
+        if (!isNotorietyEnabled) return 0
+        return plugin.playerManager.getPlayer(player)?.alignment ?: 0
+    }
 
     override fun setAlignment(player: UUID, value: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.alignment = value.coerceIn(-1000, 1000)
             updateDisplayIfOnline(player)
@@ -21,6 +27,7 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     override fun addAlignment(player: UUID, amount: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.addAlignment(amount)
             updateDisplayIfOnline(player)
@@ -28,10 +35,13 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     // === PKCount ===
-    override fun getPKCount(player: UUID): Int =
-        plugin.playerManager.getPlayer(player)?.pkCount ?: 0
+    override fun getPKCount(player: UUID): Int {
+        if (!isNotorietyEnabled) return 0
+        return plugin.playerManager.getPlayer(player)?.pkCount ?: 0
+    }
 
     override fun setPKCount(player: UUID, value: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.pkCount = maxOf(0, value)
             updateDisplayIfOnline(player)
@@ -39,6 +49,7 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     override fun addPKCount(player: UUID, amount: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.pkCount = maxOf(0, it.pkCount + amount)
             updateDisplayIfOnline(player)
@@ -46,10 +57,13 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     // === Fame ===
-    override fun getFame(player: UUID): Int =
-        plugin.playerManager.getPlayer(player)?.fame ?: 0
+    override fun getFame(player: UUID): Int {
+        if (!isNotorietyEnabled) return 0
+        return plugin.playerManager.getPlayer(player)?.fame ?: 0
+    }
 
     override fun setFame(player: UUID, value: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.fame = value.coerceIn(0, 1000)
             updateDisplayIfOnline(player)
@@ -57,6 +71,7 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     override fun addFame(player: UUID, amount: Int) {
+        if (!isNotorietyEnabled) return
         plugin.playerManager.getPlayer(player)?.let {
             it.addFame(amount)
             updateDisplayIfOnline(player)
@@ -64,40 +79,59 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
     }
 
     // === 状態取得 ===
-    override fun getNameColor(player: UUID): NameColor =
-        plugin.playerManager.getPlayer(player)?.getNameColor() ?: NameColor.BLUE
+    override fun getNameColor(player: UUID): NameColor {
+        if (!isNotorietyEnabled) return NameColor.BLUE
+        return plugin.playerManager.getPlayer(player)?.getNameColor() ?: NameColor.BLUE
+    }
 
-    override fun getTitle(player: UUID): String? =
-        plugin.notorietyService.getTitleKey(player)?.let { key ->
-            // 英語版を返す（API互換性用）
+    override fun getTitle(player: UUID): String? {
+        if (!isNotorietyEnabled) return null
+        return plugin.notorietyService?.getTitleKey(player)?.let { key ->
             plugin.i18nManager.getForLocale("en", key, key)
         }
+    }
 
-    override fun getLocalizedTitle(player: UUID): String? =
-        plugin.notorietyService.getLocalizedTitle(player)
+    override fun getLocalizedTitle(player: UUID): String? {
+        if (!isNotorietyEnabled) return null
+        return plugin.notorietyService?.getLocalizedTitle(player)
+    }
 
     // === 所有権操作 ===
-    override fun getBlockOwner(location: Location): UUID? =
-        plugin.ownershipService.getOwner(location)
+    override fun getBlockOwner(location: Location): UUID? {
+        if (!isNotorietyEnabled) return null
+        return plugin.ownershipService?.getOwner(location)
+    }
 
-    override fun setBlockOwner(location: Location, owner: UUID) =
-        plugin.ownershipService.registerOwnership(location, owner)
+    override fun setBlockOwner(location: Location, owner: UUID) {
+        if (!isNotorietyEnabled) return
+        plugin.ownershipService?.registerOwnership(location, owner)
+    }
 
-    override fun removeBlockOwner(location: Location) =
-        plugin.ownershipService.removeOwnership(location)
+    override fun removeBlockOwner(location: Location) {
+        if (!isNotorietyEnabled) return
+        plugin.ownershipService?.removeOwnership(location)
+    }
 
     // === 信頼操作 ===
-    override fun isTrusted(owner: UUID, player: UUID): Boolean =
-        plugin.trustService.isTrusted(owner, player)
+    override fun isTrusted(owner: UUID, player: UUID): Boolean {
+        if (!isNotorietyEnabled) return false
+        return plugin.trustService?.isTrusted(owner, player) ?: false
+    }
 
-    override fun addTrust(owner: UUID, player: UUID) =
-        plugin.trustService.addTrust(owner, player)
+    override fun addTrust(owner: UUID, player: UUID) {
+        if (!isNotorietyEnabled) return
+        plugin.trustService?.addTrust(owner, player)
+    }
 
-    override fun removeTrust(owner: UUID, player: UUID) =
-        plugin.trustService.removeTrust(owner, player)
+    override fun removeTrust(owner: UUID, player: UUID) {
+        if (!isNotorietyEnabled) return
+        plugin.trustService?.removeTrust(owner, player)
+    }
 
-    override fun getTrustedPlayers(owner: UUID): List<UUID> =
-        plugin.trustService.getTrustedPlayers(owner)
+    override fun getTrustedPlayers(owner: UUID): List<UUID> {
+        if (!isNotorietyEnabled) return emptyList()
+        return plugin.trustService?.getTrustedPlayers(owner) ?: emptyList()
+    }
 
     // === 犯罪履歴 ===
     override fun recordCrime(
@@ -107,7 +141,8 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
         location: Location?,
         detail: String?
     ) {
-        plugin.notorietyService.commitCrime(
+        if (!isNotorietyEnabled) return
+        plugin.notorietyService?.commitCrime(
             criminal = criminal,
             crimeType = crimeType,
             alignmentPenalty = crimeType.defaultPenalty,
@@ -117,12 +152,34 @@ class NotorietyAPIImpl(private val plugin: Notoriety) : NotorietyAPI {
         )
     }
 
-    override fun getCrimeHistory(player: UUID, limit: Int): List<CrimeRecord> =
-        plugin.notorietyService.getHistory(player, 1, limit)
+    override fun markCriminal(player: UUID) {
+        if (!isNotorietyEnabled) return
+        plugin.notorietyService?.markCriminal(player)
+    }
+
+    override fun getCriminalSecondsRemaining(player: UUID): Int {
+        if (!isNotorietyEnabled) return 0
+        return plugin.playerManager.getPlayer(player)?.criminalSecondsRemaining ?: 0
+    }
+
+    override fun isCrimeBlocked(player: UUID): Boolean {
+        if (!isNotorietyEnabled) return false
+        return plugin.notorietyService?.isCrimeBlocked(player) == true
+    }
+
+    override fun getCrimeModeState(player: UUID): Boolean? {
+        if (!isNotorietyEnabled) return null
+        return plugin.notorietyService?.getCrimeModeState(player)
+    }
+
+    override fun getCrimeHistory(player: UUID, limit: Int): List<CrimeRecord> {
+        if (!isNotorietyEnabled) return emptyList()
+        return plugin.notorietyService?.getHistory(player, 1, limit) ?: emptyList()
+    }
 
     private fun updateDisplayIfOnline(player: UUID) {
         Bukkit.getPlayer(player)?.let {
-            plugin.notorietyService.updateDisplay(it)
+            plugin.notorietyService?.updateDisplay(it)
         }
     }
 }

@@ -3,9 +3,16 @@ package com.hacklab.minecraft.notoriety.chat.repository
 import com.hacklab.minecraft.notoriety.chat.model.ChatMode
 import com.hacklab.minecraft.notoriety.chat.model.PlayerChatSettings
 import com.hacklab.minecraft.notoriety.core.database.DatabaseManager
+import java.sql.PreparedStatement
 import java.util.UUID
 
 class ChatSettingsRepository(private val databaseManager: DatabaseManager) {
+
+    companion object {
+        private val DEFAULT_CHAT_MODE = ChatMode.LOCAL
+        private const val DEFAULT_ROMAJI_ENABLED = false
+        private const val DEFAULT_WARNINGS_ENABLED = true
+    }
 
     fun findByPlayerUuid(playerUuid: UUID): PlayerChatSettings? {
         return databaseManager.provider.useConnection { conn ->
@@ -34,15 +41,8 @@ class ChatSettingsRepository(private val databaseManager: DatabaseManager) {
 
     fun save(settings: PlayerChatSettings) {
         databaseManager.provider.useConnection { conn ->
-            val sql = """
-                INSERT OR REPLACE INTO player_chat_settings (player_uuid, chat_mode, romaji_enabled, warnings_enabled)
-                VALUES (?, ?, ?, ?)
-            """.trimIndent()
-            conn.prepareStatement(sql).use { stmt ->
-                stmt.setString(1, settings.playerUuid.toString())
-                stmt.setString(2, settings.chatMode.name)
-                stmt.setBoolean(3, settings.romajiEnabled)
-                stmt.setBoolean(4, settings.warningsEnabled)
+            conn.prepareStatement(upsertSql("chat_mode", "romaji_enabled", "warnings_enabled")).use { stmt ->
+                bindAll(stmt, settings.playerUuid, settings.chatMode, settings.romajiEnabled, settings.warningsEnabled)
                 stmt.executeUpdate()
             }
         }
@@ -50,17 +50,8 @@ class ChatSettingsRepository(private val databaseManager: DatabaseManager) {
 
     fun updateChatMode(playerUuid: UUID, mode: ChatMode) {
         databaseManager.provider.useConnection { conn ->
-            val sql = """
-                INSERT OR REPLACE INTO player_chat_settings (player_uuid, chat_mode, romaji_enabled, warnings_enabled)
-                VALUES (?, ?,
-                    COALESCE((SELECT romaji_enabled FROM player_chat_settings WHERE player_uuid = ?), FALSE),
-                    COALESCE((SELECT warnings_enabled FROM player_chat_settings WHERE player_uuid = ?), TRUE))
-            """.trimIndent()
-            conn.prepareStatement(sql).use { stmt ->
-                stmt.setString(1, playerUuid.toString())
-                stmt.setString(2, mode.name)
-                stmt.setString(3, playerUuid.toString())
-                stmt.setString(4, playerUuid.toString())
+            conn.prepareStatement(upsertSql("chat_mode")).use { stmt ->
+                bindAll(stmt, playerUuid, mode, DEFAULT_ROMAJI_ENABLED, DEFAULT_WARNINGS_ENABLED)
                 stmt.executeUpdate()
             }
         }
@@ -68,18 +59,8 @@ class ChatSettingsRepository(private val databaseManager: DatabaseManager) {
 
     fun updateRomajiEnabled(playerUuid: UUID, enabled: Boolean) {
         databaseManager.provider.useConnection { conn ->
-            val sql = """
-                INSERT OR REPLACE INTO player_chat_settings (player_uuid, chat_mode, romaji_enabled, warnings_enabled)
-                VALUES (?,
-                    COALESCE((SELECT chat_mode FROM player_chat_settings WHERE player_uuid = ?), 'LOCAL'),
-                    ?,
-                    COALESCE((SELECT warnings_enabled FROM player_chat_settings WHERE player_uuid = ?), TRUE))
-            """.trimIndent()
-            conn.prepareStatement(sql).use { stmt ->
-                stmt.setString(1, playerUuid.toString())
-                stmt.setString(2, playerUuid.toString())
-                stmt.setBoolean(3, enabled)
-                stmt.setString(4, playerUuid.toString())
+            conn.prepareStatement(upsertSql("romaji_enabled")).use { stmt ->
+                bindAll(stmt, playerUuid, DEFAULT_CHAT_MODE, enabled, DEFAULT_WARNINGS_ENABLED)
                 stmt.executeUpdate()
             }
         }
@@ -87,21 +68,42 @@ class ChatSettingsRepository(private val databaseManager: DatabaseManager) {
 
     fun updateWarningsEnabled(playerUuid: UUID, enabled: Boolean) {
         databaseManager.provider.useConnection { conn ->
-            val sql = """
-                INSERT OR REPLACE INTO player_chat_settings (player_uuid, chat_mode, romaji_enabled, warnings_enabled)
-                VALUES (?,
-                    COALESCE((SELECT chat_mode FROM player_chat_settings WHERE player_uuid = ?), 'LOCAL'),
-                    COALESCE((SELECT romaji_enabled FROM player_chat_settings WHERE player_uuid = ?), FALSE),
-                    ?)
-            """.trimIndent()
-            conn.prepareStatement(sql).use { stmt ->
-                stmt.setString(1, playerUuid.toString())
-                stmt.setString(2, playerUuid.toString())
-                stmt.setString(3, playerUuid.toString())
-                stmt.setBoolean(4, enabled)
+            conn.prepareStatement(upsertSql("warnings_enabled")).use { stmt ->
+                bindAll(stmt, playerUuid, DEFAULT_CHAT_MODE, DEFAULT_ROMAJI_ENABLED, enabled)
                 stmt.executeUpdate()
             }
         }
+    }
+
+    /**
+     * 全カラムをINSERTしつつ、指定カラムのみ更新するUPSERT文を生成する。
+     * SQLiteの INSERT OR REPLACE はMySQL非対応のため、DB種別で分岐する。
+     */
+    private fun upsertSql(vararg updateColumns: String): String {
+        val conflictClause = if (databaseManager.isMysql) {
+            "ON DUPLICATE KEY UPDATE " + updateColumns.joinToString(", ") { "$it = VALUES($it)" }
+        } else {
+            "ON CONFLICT(player_uuid) DO UPDATE SET " +
+                updateColumns.joinToString(", ") { "$it = excluded.$it" }
+        }
+        return """
+            INSERT INTO player_chat_settings (player_uuid, chat_mode, romaji_enabled, warnings_enabled)
+            VALUES (?, ?, ?, ?)
+            $conflictClause
+        """.trimIndent()
+    }
+
+    private fun bindAll(
+        stmt: PreparedStatement,
+        playerUuid: UUID,
+        chatMode: ChatMode,
+        romajiEnabled: Boolean,
+        warningsEnabled: Boolean
+    ) {
+        stmt.setString(1, playerUuid.toString())
+        stmt.setString(2, chatMode.name)
+        stmt.setBoolean(3, romajiEnabled)
+        stmt.setBoolean(4, warningsEnabled)
     }
 
     fun resetGuildChatMode(playerUuids: List<UUID>) {

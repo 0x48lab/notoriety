@@ -84,6 +84,33 @@ class TeamManager(private val plugin: JavaPlugin) {
         return "noty_${player.uniqueId.toString().take(12).replace("-", "")}"
     }
 
+    /**
+     * 名声モジュールなしでギルドタグのみ更新（Territory単独モード用）
+     */
+    fun updatePlayerTeamGuildTagOnly(player: Player, guildTag: String?, tagColor: NamedTextColor?) {
+        val teamName = getTeamName(player)
+        val team = scoreboard.getTeam(teamName) ?: scoreboard.registerNewTeam(teamName)
+
+        // デフォルト色（白）
+        team.color(NamedTextColor.WHITE)
+        team.prefix(Component.empty())
+
+        if (guildTag != null) {
+            team.suffix(Component.text(" [$guildTag]").color(tagColor ?: NamedTextColor.GOLD))
+        } else {
+            team.suffix(Component.empty())
+        }
+
+        if (!team.hasEntry(player.name)) {
+            scoreboard.teams.forEach { t ->
+                if (t.hasEntry(player.name) && t.name != teamName) {
+                    t.removeEntry(player.name)
+                }
+            }
+            team.addEntry(player.name)
+        }
+    }
+
     fun cleanupEmptyTeams() {
         scoreboard.teams
             .filter { it.name.startsWith("noty_") && it.entries.isEmpty() }

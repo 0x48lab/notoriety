@@ -18,6 +18,14 @@ class DatabaseManager(
         }
         provider.initialize()
         createTables()
+
+        // MySQL設定時: SQLiteからの明示的データ移行
+        if (configManager.databaseType == "mysql" && configManager.migrateFromSqlite) {
+            val migrator = SqliteToMysqlMigrator(plugin, configManager.sqliteFileName, configManager.serverId)
+            if (migrator.migrateIfNeeded(provider)) {
+                plugin.logger.info("[Migration] 移行完了。config.yml の migrate-from-sqlite を false に戻してください")
+            }
+        }
     }
 
     fun shutdown() {
@@ -26,7 +34,11 @@ class DatabaseManager(
         }
     }
 
+    val isMysql: Boolean get() = configManager.databaseType == "mysql"
+    private val autoIncrement: String get() = if (isMysql) "AUTO_INCREMENT" else "AUTOINCREMENT"
+
     private fun createTables() {
+
         provider.useConnection { conn ->
             conn.createStatement().use { stmt ->
                 // Player data table
@@ -58,7 +70,7 @@ class DatabaseManager(
                 // Block ownership table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS block_ownership (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         world VARCHAR(64) NOT NULL,
                         x INT NOT NULL,
                         y INT NOT NULL,
@@ -69,13 +81,13 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create unique index for block ownership
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_block_location
                     ON block_ownership (world, x, y, z)
                 """.trimIndent())
 
                 // Create index for owner lookup
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_block_owner
                     ON block_ownership (owner_uuid)
                 """.trimIndent())
@@ -83,7 +95,7 @@ class DatabaseManager(
                 // Player trust table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS player_trust (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         truster_uuid VARCHAR(36) NOT NULL,
                         trusted_uuid VARCHAR(36) NOT NULL,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -91,7 +103,7 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create unique index for trust relationships
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_trust_pair
                     ON player_trust (truster_uuid, trusted_uuid)
                 """.trimIndent())
@@ -99,7 +111,7 @@ class DatabaseManager(
                 // Crime history table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS crime_history (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         criminal_uuid VARCHAR(36) NOT NULL,
                         crime_type VARCHAR(32) NOT NULL,
                         victim_uuid VARCHAR(36),
@@ -115,12 +127,12 @@ class DatabaseManager(
                 """.trimIndent())
 
                 // Create indexes for crime history
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_crime_criminal
                     ON crime_history (criminal_uuid, committed_at)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_crime_victim
                     ON crime_history (victim_uuid)
                 """.trimIndent())
@@ -130,7 +142,7 @@ class DatabaseManager(
                 // Guilds table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guilds (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         name VARCHAR(32) NOT NULL UNIQUE,
                         tag VARCHAR(4) NOT NULL UNIQUE,
                         tag_color VARCHAR(16) NOT NULL DEFAULT 'WHITE',
@@ -141,12 +153,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_master
                     ON guilds (master_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_tag
                     ON guilds (tag)
                 """.trimIndent())
@@ -154,7 +166,7 @@ class DatabaseManager(
                 // Guild memberships table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_memberships (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         player_uuid VARCHAR(36) NOT NULL UNIQUE,
                         role VARCHAR(16) NOT NULL DEFAULT 'MEMBER',
@@ -163,12 +175,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_membership_guild
                     ON guild_memberships (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_membership_player
                     ON guild_memberships (player_uuid)
                 """.trimIndent())
@@ -176,7 +188,7 @@ class DatabaseManager(
                 // Guild invitations table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_invitations (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         inviter_uuid VARCHAR(36) NOT NULL,
                         invitee_uuid VARCHAR(36) NOT NULL,
@@ -186,22 +198,22 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_invitee
                     ON guild_invitations (invitee_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_guild
                     ON guild_invitations (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_invitation_expires
                     ON guild_invitations (expires_at)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_invitation_unique
                     ON guild_invitations (guild_id, invitee_uuid)
                 """.trimIndent())
@@ -209,7 +221,7 @@ class DatabaseManager(
                 // Guild applications table (players apply to join guilds)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_applications (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL,
                         applicant_uuid VARCHAR(36) NOT NULL,
                         message VARCHAR(255),
@@ -219,17 +231,17 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_application_applicant
                     ON guild_applications (applicant_uuid)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_application_guild
                     ON guild_applications (guild_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE UNIQUE INDEX IF NOT EXISTS idx_application_unique
                     ON guild_applications (guild_id, applicant_uuid)
                 """.trimIndent())
@@ -262,14 +274,14 @@ class DatabaseManager(
                 // Guild territories table (1 guild : 0..1 territory)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_territories (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         guild_id INTEGER NOT NULL UNIQUE,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_territory_guild
                     ON guild_territories (guild_id)
                 """.trimIndent())
@@ -277,7 +289,7 @@ class DatabaseManager(
                 // Territory chunks table (1 territory : N chunks)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS territory_chunks (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         territory_id INTEGER NOT NULL,
                         world_name VARCHAR(64) NOT NULL,
                         center_x INT NOT NULL,
@@ -289,17 +301,17 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_territory
                     ON territory_chunks (territory_id)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_world
                     ON territory_chunks (world_name)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_coords
                     ON territory_chunks (world_name, center_x, center_z)
                 """.trimIndent())
@@ -309,7 +321,7 @@ class DatabaseManager(
                 // Player achievements table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS player_achievements (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         player_uuid VARCHAR(36) NOT NULL,
                         achievement_id VARCHAR(32) NOT NULL,
                         unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -317,7 +329,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_player_achievements_player
                     ON player_achievements (player_uuid)
                 """.trimIndent())
@@ -347,12 +359,26 @@ class DatabaseManager(
                     // Column already exists, ignore
                 }
 
+                // Migration: 犯罪者タイマー（窃盗・のぞき見・所有物破壊で一定時間灰に固定）
+                try {
+                    stmt.executeUpdate("ALTER TABLE player_data ADD COLUMN criminal_seconds INT DEFAULT 0")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
+                // Migration: 犯罪モード（0=犯罪防止、1=犯罪を許可）。既存プレイヤーも含め既定は犯罪防止
+                try {
+                    stmt.executeUpdate("ALTER TABLE player_data ADD COLUMN crime_mode INT DEFAULT 0")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
                 // ===== Feature 006: Territory Chunk Sigil System =====
 
                 // Territory sigils table (1 territory : N sigils)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS territory_sigils (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         territory_id INTEGER NOT NULL,
                         name VARCHAR(32) NOT NULL,
                         world_name VARCHAR(64) NOT NULL,
@@ -365,7 +391,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_sigils_territory
                     ON territory_sigils (territory_id)
                 """.trimIndent())
@@ -391,13 +417,13 @@ class DatabaseManager(
                 }
 
                 // Create index for chunk location using native coords
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_native_coords
                     ON territory_chunks (world_name, chunk_x, chunk_z)
                 """.trimIndent())
 
                 // Create index for sigil lookup
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_chunk_sigil
                     ON territory_chunks (sigil_id)
                 """.trimIndent())
@@ -416,13 +442,20 @@ class DatabaseManager(
                     // Column already exists, ignore
                 }
 
+                // Migration: Add mob_spawn_enabled column to territory_sigils (per-sigil setting)
+                try {
+                    stmt.executeUpdate("ALTER TABLE territory_sigils ADD COLUMN mob_spawn_enabled BOOLEAN DEFAULT FALSE")
+                } catch (e: Exception) {
+                    // Column already exists, ignore
+                }
+
                 // ===== Feature 011: Guild Base Teleport =====
 
                 // Guild bases table (1 guild : 0..1 base)
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS guild_bases (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        guild_id BIGINT NOT NULL UNIQUE,
+                        id INTEGER PRIMARY KEY $autoIncrement,
+                        guild_id INTEGER NOT NULL UNIQUE,
                         world_name VARCHAR(64) NOT NULL,
                         x DOUBLE NOT NULL,
                         y DOUBLE NOT NULL,
@@ -435,7 +468,7 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_guild_bases_guild
                     ON guild_bases (guild_id)
                 """.trimIndent())
@@ -445,7 +478,7 @@ class DatabaseManager(
                 // Protected zones table
                 stmt.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS protected_zones (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY $autoIncrement,
                         name VARCHAR(32) NOT NULL UNIQUE,
                         world_name VARCHAR(64) NOT NULL,
                         x1 INT NOT NULL,
@@ -459,12 +492,12 @@ class DatabaseManager(
                     )
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_protected_zones_name
                     ON protected_zones (name)
                 """.trimIndent())
 
-                stmt.executeUpdate("""
+                tryExecute(stmt, """
                     CREATE INDEX IF NOT EXISTS idx_protected_zones_world
                     ON protected_zones (world_name)
                 """.trimIndent())
@@ -472,9 +505,87 @@ class DatabaseManager(
                 // ===== Feature 010: Dual Guild Membership =====
                 // Migrate guild_memberships UNIQUE(player_uuid) → UNIQUE(player_uuid, guild_id)
                 migrateMembershipUniqueConstraint(conn)
+
+                // ===== Feature 016: Server ID for Multi-Server DB =====
+                migrateServerIdColumns(conn)
             }
         }
         plugin.logger.info("Database tables initialized successfully")
+    }
+
+    /**
+     * Add server_id column to coordinate-based tables for multi-server DB sharing.
+     * Rebuilds unique indexes to include server_id.
+     */
+    private fun migrateServerIdColumns(conn: Connection) {
+        val tables = listOf(
+            "block_ownership", "guild_territories", "territory_chunks",
+            "guild_bases", "protected_zones"
+        )
+
+        // Add server_id column to each table
+        for (table in tables) {
+            try {
+                conn.createStatement().use { stmt ->
+                    stmt.executeUpdate(
+                        "ALTER TABLE $table ADD COLUMN server_id VARCHAR(32) NOT NULL DEFAULT 'default'"
+                    )
+                }
+                plugin.logger.info("Added server_id column to $table")
+            } catch (e: Exception) {
+                // Column already exists, ignore
+            }
+        }
+
+        // Rebuild indexes to include server_id
+        conn.createStatement().use { stmt ->
+            // block_ownership: (world, x, y, z) → (server_id, world, x, y, z)
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_block_location")
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_block_location
+                ON block_ownership (server_id, world, x, y, z)
+            """.trimIndent())
+
+            // guild_territories: add (server_id, guild_id) unique index
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_territory_guild_server
+                ON guild_territories (server_id, guild_id)
+            """.trimIndent())
+
+            // territory_chunks: rebuild coordinate indexes
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_chunk_coords")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_chunk_coords
+                ON territory_chunks (server_id, world_name, center_x, center_z)
+            """.trimIndent())
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_chunk_native_coords")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_chunk_native_coords
+                ON territory_chunks (server_id, world_name, chunk_x, chunk_z)
+            """.trimIndent())
+
+            // guild_bases: add (server_id, guild_id) unique index
+            tryExecute(stmt, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_guild_bases_guild_server
+                ON guild_bases (server_id, guild_id)
+            """.trimIndent())
+
+            // protected_zones: rebuild world index
+            tryExecute(stmt, "DROP INDEX IF EXISTS idx_protected_zones_world")
+            tryExecute(stmt, """
+                CREATE INDEX IF NOT EXISTS idx_protected_zones_world
+                ON protected_zones (server_id, world_name)
+            """.trimIndent())
+        }
+    }
+
+    private fun tryExecute(stmt: java.sql.Statement, sql: String) {
+        try {
+            stmt.executeUpdate(sql)
+        } catch (e: Exception) {
+            // Index operation failed, log and continue
+            plugin.logger.fine("Index operation skipped: ${e.message}")
+        }
     }
 
     /**
@@ -506,7 +617,7 @@ class DatabaseManager(
                     // 2. Create new table without UNIQUE on player_uuid alone
                     stmt.executeUpdate("""
                         CREATE TABLE guild_memberships (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            id INTEGER PRIMARY KEY $autoIncrement,
                             guild_id INTEGER NOT NULL,
                             player_uuid VARCHAR(36) NOT NULL,
                             role VARCHAR(16) NOT NULL DEFAULT 'MEMBER',

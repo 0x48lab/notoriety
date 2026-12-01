@@ -43,7 +43,7 @@ class BountyCommand(private val plugin: Notoriety) : SubCommand {
             return true
         }
 
-        if (plugin.bountyService.setBounty(player.uniqueId, target.uniqueId, amount)) {
+        if (plugin.bountyService!!.setBounty(player.uniqueId, target.uniqueId, amount)) {
             sender.sendMessage("${target.name} に ${amount.toLong()} の懸賞金をかけました")
             Bukkit.broadcast(
                 Component.text("${player.name} が ${target.name} に ${amount.toLong()} の懸賞金をかけました！")
@@ -56,7 +56,7 @@ class BountyCommand(private val plugin: Notoriety) : SubCommand {
     }
 
     private fun listBounties(sender: CommandSender): Boolean {
-        val bounties = plugin.bountyService.getBountyList()
+        val bounties = plugin.bountyService!!.getBountyList()
 
         if (bounties.isEmpty()) {
             sender.sendMessage("現在、懸賞金はかけられていません")
@@ -78,7 +78,7 @@ class BountyCommand(private val plugin: Notoriety) : SubCommand {
         }
 
         val target = Bukkit.getOfflinePlayer(args[1])
-        val bounty = plugin.bountyService.getBounty(target.uniqueId)
+        val bounty = plugin.bountyService!!.getBounty(target.uniqueId)
 
         if (bounty == null) {
             sender.sendMessage("${target.name} には懸賞金がかけられていません")

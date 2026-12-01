@@ -1,11 +1,12 @@
 plugins {
     kotlin("jvm") version "2.3.0"
+    kotlin("kapt") version "2.3.0" apply false
     id("com.gradleup.shadow") version "8.3.0"
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
 
 group = "com.hacklab.minecraft"
-version = "0.5.6"
+version = "0.5.8"
 
 repositories {
     mavenCentral()

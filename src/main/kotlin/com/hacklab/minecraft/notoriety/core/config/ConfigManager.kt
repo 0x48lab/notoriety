@@ -1,12 +1,29 @@
 package com.hacklab.minecraft.notoriety.core.config
 
 import com.hacklab.minecraft.notoriety.core.database.MySQLConfig
+import com.hacklab.minecraft.notoriety.core.module.ModuleConfig
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 
 class ConfigManager(private val plugin: JavaPlugin) {
     private val config: FileConfiguration
         get() = plugin.config
+
+    // === Server Settings ===
+
+    val serverId: String
+        get() {
+            val id = config.getString("server.id", "default") ?: "default"
+            return if (id.isNotBlank() && id.matches(Regex("^[a-zA-Z0-9_-]{1,32}$"))) id else "default"
+        }
+
+    // === Module Settings ===
+
+    val moduleConfig: ModuleConfig
+        get() = ModuleConfig(
+            notorietyEnabled = config.getBoolean("modules.notoriety", true),
+            territoryEnabled = config.getBoolean("modules.territory", true)
+        )
 
     val locale: String
         get() = config.getString("locale", "ja") ?: "ja"
@@ -16,6 +33,9 @@ class ConfigManager(private val plugin: JavaPlugin) {
 
     val sqliteFileName: String
         get() = config.getString("database.sqlite.file", "data.db") ?: "data.db"
+
+    val migrateFromSqlite: Boolean
+        get() = config.getBoolean("database.migrate-from-sqlite", false)
 
     /**
      * Number of days before ownership expires when owner hasn't logged in.
@@ -144,6 +164,55 @@ class ConfigManager(private val plugin: JavaPlugin) {
      */
     fun isWaterTrackingEnabled(): Boolean =
         config.getBoolean("indirect-pk.tracking.water", false)
+
+    // === Self-Defense Settings ===
+
+    /**
+     * Whether self-defense exemption is enabled.
+     * When enabled, a player attacked first may hit back / kill the aggressor without crime / PK.
+     * Default: true
+     */
+    fun isSelfDefenseEnabled(): Boolean =
+        config.getBoolean("self-defense.enabled", true)
+
+    /**
+     * How long (seconds) after the aggressor's last attack the defender stays exempt.
+     * Default: 60
+     */
+    fun getSelfDefenseDurationSeconds(): Long =
+        config.getLong("self-defense.duration-seconds", 120)
+
+    // === Criminal Flag Settings ===
+
+    /**
+     * 窃盗・のぞき見・他人の所有物破壊をしたとき、灰に固定する時間（分、オンライン中のみ減少）
+     * 0 で無効。Default: 30
+     */
+    fun getCriminalFlagMinutes(): Int =
+        config.getInt("criminal-flag.duration-minutes", 30).coerceAtLeast(0)
+
+    // === Crime Prevention (toggle) Settings ===
+
+    /**
+     * 犯罪防止トグルを有効にするか。有効な場合、犯罪モードOFFのプレイヤーの犯罪行為は取り消される
+     * Default: true
+     */
+    fun isCrimePreventionEnabled(): Boolean =
+        config.getBoolean("crime-prevention.enabled", true)
+
+    // === Alignment Recovery Settings ===
+
+    /** 灰・青の Alignment が 1分ごとに 0 へ近づく量。Default: 1 */
+    fun getAlignmentRecoveryPerMinute(): Int =
+        config.getInt("alignment-recovery.per-minute", 1).coerceAtLeast(1)
+
+    /** 赤の Alignment が 1分ごとに回復する量。Default: 9（-1000 → 0 で約111分） */
+    fun getRedRecoveryPerMinute(): Int =
+        config.getInt("alignment-recovery.red-per-minute", 9).coerceAtLeast(1)
+
+    /** 赤が解除されたときの Alignment（灰色期間の長さ）。Default: -60（約60分） */
+    fun getPostRedAlignment(): Int =
+        config.getInt("alignment-recovery.post-red-alignment", -60).coerceIn(-1000, -1)
 
     // === Command Charge Settings ===
 

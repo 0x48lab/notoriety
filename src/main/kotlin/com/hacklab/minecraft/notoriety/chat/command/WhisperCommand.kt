@@ -20,10 +20,12 @@ import java.util.concurrent.ConcurrentHashMap
  * /r <message> - 最後にウィスパーを送ってきたプレイヤーに返信
  */
 class WhisperCommand(
-    private val chatService: ChatService
+    private val chatService: ChatService,
+    var crossServerBridge: com.hacklab.minecraft.notoriety.chat.bridge.CrossServerChatBridge? = null
 ) : CommandExecutor, TabCompleter {
 
     // 最後にウィスパーを送ってきたプレイヤーを記録（返信用）
+    // ローカルウィスパー用（クロスサーバーはbridge.lastWhisperFromを使用）
     private val lastWhisperFrom = ConcurrentHashMap<UUID, UUID>()
 
     override fun onCommand(
@@ -62,6 +64,28 @@ class WhisperCommand(
         val target = Bukkit.getPlayer(targetName)
 
         if (target == null) {
+            // ローカルにいない → クロスサーバーで試行
+            val bridge = crossServerBridge
+            if (bridge != null) {
+                val message = args.drop(1).joinToString(" ")
+                val finalMessage = applyRomaji(sender, message)
+                bridge.sendWhisper(sender, targetName, finalMessage) { delivered, name ->
+                    if (delivered) {
+                        // 送信成功 → [To ...] を表示
+                        sender.sendMessage(Component.text("[To ")
+                            .color(NamedTextColor.LIGHT_PURPLE)
+                            .decoration(TextDecoration.ITALIC, true)
+                            .append(Component.text(name).color(NamedTextColor.WHITE))
+                            .append(Component.text("] ").color(NamedTextColor.LIGHT_PURPLE))
+                            .append(Component.text(finalMessage).color(NamedTextColor.WHITE)
+                                .decoration(TextDecoration.ITALIC, false)))
+                    } else {
+                        sender.sendMessage(Component.text("Player '$name' is not online")
+                            .color(NamedTextColor.RED))
+                    }
+                }
+                return true
+            }
             sender.sendMessage(Component.text("Player '$targetName' is not online")
                 .color(NamedTextColor.RED))
             return true
@@ -79,30 +103,67 @@ class WhisperCommand(
     }
 
     private fun handleReply(sender: Player, args: Array<out String>): Boolean {
-        val lastSender = lastWhisperFrom[sender.uniqueId]
-
-        if (lastSender == null) {
-            sender.sendMessage(Component.text("You have no one to reply to")
-                .color(NamedTextColor.RED))
-            return true
-        }
-
-        val target = Bukkit.getPlayer(lastSender)
-        if (target == null) {
-            sender.sendMessage(Component.text("That player is no longer online")
-                .color(NamedTextColor.RED))
-            return true
-        }
-
         if (args.isEmpty()) {
             sender.sendMessage(Component.text("Usage: /r <message>")
                 .color(NamedTextColor.RED))
             return true
         }
 
-        val message = args.joinToString(" ")
-        sendWhisper(sender, target, message)
+        // ローカルの返信先を優先チェック
+        val lastSender = lastWhisperFrom[sender.uniqueId]
+        if (lastSender != null) {
+            val target = Bukkit.getPlayer(lastSender)
+            if (target != null) {
+                val message = args.joinToString(" ")
+                sendWhisper(sender, target, message)
+                return true
+            }
+        }
+
+        // クロスサーバーの返信先をチェック
+        val bridge = crossServerBridge
+        val crossPartner = bridge?.lastWhisperFrom?.get(sender.uniqueId)
+        if (crossPartner != null) {
+            // ローカルに来ているかもしれない
+            val localTarget = Bukkit.getPlayer(crossPartner.uuid)
+            if (localTarget != null) {
+                val message = args.joinToString(" ")
+                sendWhisper(sender, localTarget, message)
+                return true
+            }
+            // クロスサーバーで送信
+            val message = args.joinToString(" ")
+            val finalMessage = applyRomaji(sender, message)
+            bridge.sendWhisper(sender, crossPartner.name, finalMessage) { delivered, name ->
+                if (delivered) {
+                    sender.sendMessage(Component.text("[To ")
+                        .color(NamedTextColor.LIGHT_PURPLE)
+                        .decoration(TextDecoration.ITALIC, true)
+                        .append(Component.text(name).color(NamedTextColor.WHITE))
+                        .append(Component.text("] ").color(NamedTextColor.LIGHT_PURPLE))
+                        .append(Component.text(finalMessage).color(NamedTextColor.WHITE)
+                            .decoration(TextDecoration.ITALIC, false)))
+                } else {
+                    sender.sendMessage(Component.text("That player is no longer online")
+                        .color(NamedTextColor.RED))
+                }
+            }
+            return true
+        }
+
+        if (lastSender == null) {
+            sender.sendMessage(Component.text("You have no one to reply to")
+                .color(NamedTextColor.RED))
+        } else {
+            sender.sendMessage(Component.text("That player is no longer online")
+                .color(NamedTextColor.RED))
+        }
         return true
+    }
+
+    private fun applyRomaji(sender: Player, message: String): String {
+        val settings = chatService.getSettings(sender.uniqueId)
+        return if (settings.romajiEnabled) RomajiConverter.convert(message) else message
     }
 
     private fun sendWhisper(sender: Player, target: Player, message: String) {

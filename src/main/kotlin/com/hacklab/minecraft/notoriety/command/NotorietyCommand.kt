@@ -11,25 +11,47 @@ import org.bukkit.command.TabCompleter
 
 class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabCompleter {
 
-    internal val zoneCommand = ZoneCommand(plugin.zoneService, plugin.i18nManager)
+    internal val zoneCommand by lazy { ZoneCommand(plugin.zoneService!!, plugin.i18nManager) }
+
+    // サブコマンドの所属モジュール
+    private val notorietySubCommands = setOf("status", "history", "bounty", "trust", "abandon", "crime", "admin", "inspect", "achievements", "ach")
+    private val territorySubCommands = setOf("guild", "chat", "zone")
 
     private val subCommands: Map<String, SubCommand> by lazy {
-        val achievementCommand = AchievementCommand(plugin.achievementService, plugin.i18nManager)
-        mapOf(
-            "status" to StatusCommand(plugin),
-            "history" to HistoryCommand(plugin),
-            "bounty" to BountyCommand(plugin),
-            "trust" to TrustCommand(plugin),
-            "abandon" to AbandonCommand(plugin.ownershipService),
-            "admin" to AdminCommand(plugin),
-            "inspect" to InspectCommand(plugin.inspectService, plugin.inspectionStick, plugin.i18nManager, plugin.commandChargeService),
-            "locale" to LocaleCommand(plugin),
-            "guild" to GuildCommandWrapper(plugin),
-            "chat" to ChatCommandWrapper(plugin.chatService),
-            "achievements" to achievementCommand,
-            "ach" to achievementCommand,
-            "zone" to zoneCommand
-        )
+        val commands = mutableMapOf<String, SubCommand>()
+
+        // 常に有効
+        commands["locale"] = LocaleCommand(plugin)
+
+        // 名声モジュール
+        if (plugin.moduleRegistry.isNotorietyEnabled) {
+            commands["status"] = StatusCommand(plugin)
+            commands["history"] = HistoryCommand(plugin)
+            commands["bounty"] = BountyCommand(plugin)
+            commands["trust"] = TrustCommand(plugin)
+            commands["abandon"] = AbandonCommand(plugin.ownershipService!!)
+            commands["crime"] = CrimeModeCommand(plugin)
+            commands["admin"] = AdminCommand(plugin)
+            if (plugin.inspectService != null && plugin.inspectionStick != null && plugin.commandChargeService != null) {
+                commands["inspect"] = InspectCommand(plugin.inspectService!!, plugin.inspectionStick!!, plugin.i18nManager, plugin.commandChargeService!!)
+            }
+            if (plugin.achievementService != null) {
+                val achievementCommand = AchievementCommand(plugin.achievementService!!, plugin.i18nManager)
+                commands["achievements"] = achievementCommand
+                commands["ach"] = achievementCommand
+            }
+        }
+
+        // 領域モジュール
+        if (plugin.moduleRegistry.isTerritoryEnabled) {
+            commands["guild"] = GuildCommandWrapper(plugin)
+            if (plugin.chatService != null) {
+                commands["chat"] = ChatCommandWrapper(plugin.chatService!!)
+            }
+            commands["zone"] = zoneCommand
+        }
+
+        commands
     }
 
     override fun onCommand(
@@ -43,7 +65,19 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
             return true
         }
 
-        val subCommand = subCommands[args[0].lowercase()]
+        val subCommandName = args[0].lowercase()
+
+        // モジュール無効チェック
+        if (subCommandName in notorietySubCommands && !plugin.moduleRegistry.isNotorietyEnabled) {
+            sender.sendMessage(plugin.i18nManager.get("module.disabled", "This feature is disabled"))
+            return true
+        }
+        if (subCommandName in territorySubCommands && !plugin.moduleRegistry.isTerritoryEnabled) {
+            sender.sendMessage(plugin.i18nManager.get("module.disabled", "This feature is disabled"))
+            return true
+        }
+
+        val subCommand = subCommands[subCommandName]
         if (subCommand == null) {
             sender.sendMessage("Unknown subcommand: ${args[0]}")
             showHelp(sender)
@@ -69,17 +103,22 @@ class NotorietyCommand(private val plugin: Notoriety) : CommandExecutor, TabComp
 
     private fun showHelp(sender: CommandSender) {
         sender.sendMessage("=== Notoriety Commands ===")
-        sender.sendMessage("/noty status [player] - Show reputation status")
-        sender.sendMessage("/noty history [player] - Show crime history")
-        sender.sendMessage("/noty bounty <set|list|check> - Bounty system")
-        sender.sendMessage("/noty trust <add|remove|list|check> - Trust system")
-        sender.sendMessage("/noty abandon - Abandon ownership of target block")
-        sender.sendMessage("/noty guild <subcommand> - Guild system")
-        sender.sendMessage("/noty chat <mode> - Chat settings")
-        sender.sendMessage("/noty achievements [player] [category] - Achievement list")
-        sender.sendMessage("/noty inspect [tool] - Inspect mode / Get inspection stick")
+        if (plugin.moduleRegistry.isNotorietyEnabled) {
+            sender.sendMessage("/noty status [player] - Show reputation status")
+            sender.sendMessage("/noty history [player] - Show crime history")
+            sender.sendMessage("/noty bounty <set|list|check> - Bounty system")
+            sender.sendMessage("/noty trust <add|remove|list|check> - Trust system")
+            sender.sendMessage("/noty abandon - Abandon ownership of target block")
+            sender.sendMessage("/noty crime [on|off] - Toggle crime mode (OFF = crimes are prevented)")
+            sender.sendMessage("/noty inspect [tool] - Inspect mode / Get inspection stick")
+            sender.sendMessage("/noty achievements [player] [category] - Achievement list")
+            sender.sendMessage("/noty admin ... - Admin commands")
+        }
+        if (plugin.moduleRegistry.isTerritoryEnabled) {
+            sender.sendMessage("/noty guild <subcommand> - Guild system")
+            sender.sendMessage("/noty chat <mode> - Chat settings")
+            sender.sendMessage("/noty zone <subcommand> - Zone protection (Admin)")
+        }
         sender.sendMessage("/noty locale [ja|en|reset] - Change language")
-        sender.sendMessage("/noty zone <subcommand> - Zone protection (Admin)")
-        sender.sendMessage("/noty admin ... - Admin commands")
     }
 }

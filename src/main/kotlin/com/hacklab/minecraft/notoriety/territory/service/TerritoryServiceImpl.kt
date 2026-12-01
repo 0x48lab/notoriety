@@ -333,32 +333,91 @@ class TerritoryServiceImpl(
 
             return ReleaseResult.Success(releasedCount)
         } else {
-            // シギルのないチャンクを解放 → そのチャンクのみ解放
-            // シギルに属するチャンクが1つだけならシギルも削除
-            val shouldDeleteSigil = sigil != null &&
-                territory.chunks.count { it.sigilId == sigilId } <= 1
-
-            if (shouldDeleteSigil && sigil != null) {
-                sigil.location?.let { beaconManager.removeBeacon(it) }
-                sigilRepository.delete(sigil.id)
-                cache.removeSigil(sigil.id, guildId)
-            }
-
-            // チャンクをDB削除
+            // シギルのないチャンクを解放
+            // まずそのチャンクを削除
             repository.deleteChunk(chunk.id)
             cache.removeChunk(chunk, guildId)
 
+            // 同じシギルグループ内で分断チェック → シギルから到達不能なチャンクも連鎖削除
+            val orphanedChunks = if (sigilId != null && sigil != null) {
+                findOrphanedChunks(territory, sigilId, sigil)
+            } else {
+                emptyList()
+            }
+
+            // 孤立チャンクを削除
+            orphanedChunks.forEach { orphan ->
+                repository.deleteChunk(orphan.id)
+                cache.removeChunk(orphan, guildId)
+            }
+
+            val totalReleased = 1 + orphanedChunks.size
+
+            // シギルに属するチャンクが0になったらシギルも削除
+            if (sigilId != null && sigil != null) {
+                val remainingInGroup = territory.chunks.count { it.sigilId == sigilId }
+                if (remainingInGroup == 0) {
+                    sigil.location?.let { beaconManager.removeBeacon(it) }
+                    sigilRepository.delete(sigil.id)
+                    cache.removeSigil(sigil.id, guildId)
+                }
+            }
+
             // 全チャンク削除なら領地自体を削除
-            if (territory.chunkCount <= 1) {
+            if (territory.chunkCount == 0) {
                 sigilRepository.deleteByTerritory(territory.id)
                 repository.deleteTerritory(guildId)
                 cache.removeTerritory(guildId)
             }
 
-            plugin.logger.info("Territory chunk released: Guild ${guild.name} (ID: $guildId) released chunk #$chunkNumber at (${chunk.centerX}, ${chunk.centerZ})")
+            if (orphanedChunks.isNotEmpty()) {
+                plugin.logger.info("Territory chunk released: Guild ${guild.name} (ID: $guildId) released chunk #$chunkNumber + ${orphanedChunks.size} orphaned chunks")
+            } else {
+                plugin.logger.info("Territory chunk released: Guild ${guild.name} (ID: $guildId) released chunk #$chunkNumber")
+            }
 
-            return ReleaseResult.Success(1)
+            return ReleaseResult.Success(totalReleased)
         }
+    }
+
+    /**
+     * シギルから到達不能な孤立チャンクを検出する
+     *
+     * 同じシギルグループ内のチャンクに対してBFSを行い、
+     * シギルのあるチャンクから隣接関係で到達できないチャンクを返す。
+     * 他のシギルグループのチャンクには影響しない。
+     */
+    private fun findOrphanedChunks(
+        territory: GuildTerritory,
+        sigilId: Long,
+        sigil: TerritorySigil
+    ): List<TerritoryChunk> {
+        // このシギルグループのチャンクだけ対象
+        val groupChunks = territory.chunks.filter { it.sigilId == sigilId }
+        if (groupChunks.isEmpty()) return emptyList()
+
+        // シギルが存在するチャンクを特定
+        val sigilChunk = groupChunks.find { isChunkContainsSigil(it, sigil) }
+            ?: return groupChunks  // シギルチャンクが見つからない → 全部孤立
+
+        // BFS: シギルチャンクから到達可能なチャンクを探索
+        val reachable = mutableSetOf<Long>()
+        val queue = ArrayDeque<TerritoryChunk>()
+        queue.add(sigilChunk)
+        reachable.add(sigilChunk.id)
+
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            for (neighbor in groupChunks) {
+                if (neighbor.id !in reachable && current.isAdjacentTo(neighbor)) {
+                    reachable.add(neighbor.id)
+                    queue.add(neighbor)
+                }
+            }
+        }
+
+        // 到達不能なチャンク = 孤立チャンク
+        return groupChunks.filter { it.id !in reachable }
     }
 
     /**
@@ -540,19 +599,50 @@ class TerritoryServiceImpl(
     override fun setMobSpawnEnabled(guildId: Long, enabled: Boolean): Boolean {
         val territory = getTerritory(guildId) ?: return false
 
-        // DB更新
-        repository.updateMobSpawnEnabled(territory.id, enabled)
+        // 全シギルに一括適用
+        for (sigil in territory.sigils) {
+            sigilRepository.updateMobSpawnEnabled(sigil.id, enabled)
+            sigil.mobSpawnEnabled = enabled
+        }
 
-        // キャッシュ更新
+        // GuildTerritory のフラグも同期（territory info 等の互換性維持）
+        repository.updateMobSpawnEnabled(territory.id, enabled)
         territory.mobSpawnEnabled = enabled
 
-        plugin.logger.info("Territory mob spawn setting changed: Guild ID $guildId -> $enabled")
+        plugin.logger.info("Territory mob spawn setting changed (all sigils): Guild ID $guildId -> $enabled")
+        return true
+    }
+
+    override fun setSigilMobSpawnEnabled(sigilId: Long, enabled: Boolean): Boolean {
+        val sigil = cache.getSigilById(sigilId) ?: return false
+
+        // DB更新
+        sigilRepository.updateMobSpawnEnabled(sigilId, enabled)
+
+        // キャッシュ更新
+        sigil.mobSpawnEnabled = enabled
+
+        plugin.logger.info("Sigil mob spawn setting changed: Sigil ID $sigilId (${sigil.name}) -> $enabled")
         return true
     }
 
     override fun isMobSpawnAllowed(location: Location): Boolean {
-        val territory = getTerritoryAt(location) ?: return true  // 領地外はスポーン許可
-        return territory.mobSpawnEnabled
+        val worldName = location.world?.name ?: return true
+        val chunkResult = cache.findChunkAt(worldName, location.blockX, location.blockZ) ?: return true
+        val (chunk, guildId) = chunkResult
+
+        // チャンクが所属するシギルの設定を見る
+        val sigilId = chunk.sigilId
+        if (sigilId != null) {
+            val sigil = cache.getSigilById(sigilId)
+            if (sigil != null) {
+                return sigil.mobSpawnEnabled
+            }
+        }
+
+        // シギルに紐づいていないチャンクはギルド全体の設定にフォールバック
+        val territory = cache.getTerritoryByGuild(guildId)
+        return territory?.mobSpawnEnabled ?: true
     }
 
     // === ビーコン検証・修復 ===

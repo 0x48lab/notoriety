@@ -12,7 +12,10 @@ import java.time.Instant
 /**
  * 領地データのDB操作リポジトリ
  */
-class TerritoryRepository(private val databaseManager: DatabaseManager) {
+class TerritoryRepository(
+    private val databaseManager: DatabaseManager,
+    private val serverId: String = "default"
+) {
 
     private val provider get() = databaseManager.provider
 
@@ -24,10 +27,11 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
     fun createTerritory(guildId: Long): Long {
         return provider.useConnection { conn ->
             val stmt = conn.prepareStatement(
-                "INSERT INTO guild_territories (guild_id) VALUES (?)",
+                "INSERT INTO guild_territories (guild_id, server_id) VALUES (?, ?)",
                 Statement.RETURN_GENERATED_KEYS
             )
             stmt.setLong(1, guildId)
+            stmt.setString(2, serverId)
             stmt.executeUpdate()
             stmt.generatedKeys.use { rs ->
                 if (rs.next()) rs.getLong(1)
@@ -45,8 +49,8 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
         return provider.useConnection { conn ->
             val stmt = conn.prepareStatement("""
                 INSERT INTO territory_chunks
-                (territory_id, world_name, chunk_x, chunk_z, sigil_id, add_order, center_x, center_z, beacon_y)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (territory_id, world_name, chunk_x, chunk_z, sigil_id, add_order, center_x, center_z, beacon_y, server_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent(), Statement.RETURN_GENERATED_KEYS)
             stmt.setLong(1, chunk.territoryId)
             stmt.setString(2, chunk.worldName)
@@ -62,6 +66,7 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
             stmt.setInt(7, chunk.centerBlockX)
             stmt.setInt(8, chunk.centerBlockZ)
             stmt.setInt(9, 64) // Default beacon Y
+            stmt.setString(10, serverId)
             stmt.executeUpdate()
             stmt.generatedKeys.use { rs ->
                 if (rs.next()) rs.getLong(1)
@@ -111,9 +116,10 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
     fun getTerritoryByGuild(guildId: Long): GuildTerritory? {
         return provider.useConnection { conn ->
             val stmt = conn.prepareStatement(
-                "SELECT * FROM guild_territories WHERE guild_id = ?"
+                "SELECT * FROM guild_territories WHERE server_id = ? AND guild_id = ?"
             )
-            stmt.setLong(1, guildId)
+            stmt.setString(1, serverId)
+            stmt.setLong(2, guildId)
             stmt.executeQuery().use { rs ->
                 if (rs.next()) {
                     val territory = mapTerritory(rs)
@@ -178,7 +184,7 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
                 """
                 SELECT gt.guild_id FROM territory_chunks tc
                 JOIN guild_territories gt ON tc.territory_id = gt.id
-                WHERE tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
+                WHERE tc.server_id = ? AND tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
                 AND gt.guild_id != ?
                 LIMIT 1
                 """.trimIndent()
@@ -186,16 +192,17 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
                 """
                 SELECT gt.guild_id FROM territory_chunks tc
                 JOIN guild_territories gt ON tc.territory_id = gt.id
-                WHERE tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
+                WHERE tc.server_id = ? AND tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
                 LIMIT 1
                 """.trimIndent()
             }
             val stmt = conn.prepareStatement(sql)
-            stmt.setString(1, worldName)
-            stmt.setInt(2, chunkX)
-            stmt.setInt(3, chunkZ)
+            stmt.setString(1, serverId)
+            stmt.setString(2, worldName)
+            stmt.setInt(3, chunkX)
+            stmt.setInt(4, chunkZ)
             if (excludeGuildId != null) {
-                stmt.setLong(4, excludeGuildId)
+                stmt.setLong(5, excludeGuildId)
             }
             stmt.executeQuery().use { rs ->
                 if (rs.next()) rs.getLong("guild_id") else null
@@ -208,8 +215,9 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
      */
     fun deleteTerritory(guildId: Long) {
         provider.useConnection { conn ->
-            conn.prepareStatement("DELETE FROM guild_territories WHERE guild_id = ?").use {
-                it.setLong(1, guildId)
+            conn.prepareStatement("DELETE FROM guild_territories WHERE server_id = ? AND guild_id = ?").use {
+                it.setString(1, serverId)
+                it.setLong(2, guildId)
                 it.executeUpdate()
             }
         }
@@ -233,7 +241,9 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
     fun getAllTerritories(): List<GuildTerritory> {
         return provider.useConnection { conn ->
             val territories = mutableListOf<GuildTerritory>()
-            conn.createStatement().executeQuery("SELECT * FROM guild_territories").use { rs ->
+            val allStmt = conn.prepareStatement("SELECT * FROM guild_territories WHERE server_id = ?")
+            allStmt.setString(1, serverId)
+            allStmt.executeQuery().use { rs ->
                 while (rs.next()) {
                     val territory = mapTerritory(rs)
                     territory.chunks.addAll(getChunksWithConnection(conn, territory.id))
@@ -251,9 +261,10 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
     fun getTerritoryById(territoryId: Long): GuildTerritory? {
         return provider.useConnection { conn ->
             val stmt = conn.prepareStatement(
-                "SELECT * FROM guild_territories WHERE id = ?"
+                "SELECT * FROM guild_territories WHERE server_id = ? AND id = ?"
             )
-            stmt.setLong(1, territoryId)
+            stmt.setString(1, serverId)
+            stmt.setLong(2, territoryId)
             stmt.executeQuery().use { rs ->
                 if (rs.next()) {
                     val territory = mapTerritory(rs)
@@ -274,12 +285,13 @@ class TerritoryRepository(private val databaseManager: DatabaseManager) {
             val stmt = conn.prepareStatement("""
                 SELECT gt.* FROM guild_territories gt
                 JOIN territory_chunks tc ON gt.id = tc.territory_id
-                WHERE tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
+                WHERE tc.server_id = ? AND tc.world_name = ? AND tc.chunk_x = ? AND tc.chunk_z = ?
                 LIMIT 1
             """.trimIndent())
-            stmt.setString(1, worldName)
-            stmt.setInt(2, chunkX)
-            stmt.setInt(3, chunkZ)
+            stmt.setString(1, serverId)
+            stmt.setString(2, worldName)
+            stmt.setInt(3, chunkX)
+            stmt.setInt(4, chunkZ)
             stmt.executeQuery().use { rs ->
                 if (rs.next()) {
                     val territory = mapTerritory(rs)

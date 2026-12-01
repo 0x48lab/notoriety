@@ -42,7 +42,7 @@ class VillagerListener(
     private val notorietyService: NotorietyService,
     private val ownershipService: OwnershipService,
     private val guildService: GuildService,
-    private val territoryService: TerritoryService
+    private val territoryService: TerritoryService? = null
 ) : Listener {
 
     companion object {
@@ -70,7 +70,7 @@ class VillagerListener(
         if (!isBed(block.type)) return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkVillagerBedCrime(player, block.location)
+        notorietyService.blockIfCrimePrevented(player, notorietyService.checkVillagerBedCrime(player, block.location), event)
     }
 
     /**
@@ -84,7 +84,7 @@ class VillagerListener(
         if (player.gameMode == GameMode.CREATIVE) return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkVillagerWorkstationCrime(player, event.block.location)
+        notorietyService.blockIfCrimePrevented(player, notorietyService.checkVillagerWorkstationCrime(player, event.block.location), event)
     }
 
     /**
@@ -105,7 +105,7 @@ class VillagerListener(
         if (attacker.gameMode == GameMode.CREATIVE) return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkVillagerAttackCrime(attacker, villager)
+        notorietyService.blockIfCrimePrevented(attacker, notorietyService.checkVillagerAttackCrime(attacker, villager), event)
     }
 
     /**
@@ -126,7 +126,7 @@ class VillagerListener(
         if (attacker.gameMode == GameMode.CREATIVE) return
 
         // NotorietyServiceで犯罪チェック（警告表示も含む）
-        notorietyService.checkGolemAttackCrime(attacker, golem)
+        notorietyService.blockIfCrimePrevented(attacker, notorietyService.checkGolemAttackCrime(attacker, golem), event)
     }
 
     // 赤・灰プレイヤーの移動検知
@@ -352,17 +352,15 @@ class VillagerListener(
         // クリエイティブモードは犯罪判定をスキップ
         if (player.gameMode == GameMode.CREATIVE) return
 
-        val holder = event.inventory.holder as? Container ?: return
-
-        if (event.clickedInventory != event.inventory) return
-        if (event.currentItem == null || event.currentItem?.type?.isAir == true) return
+        // 上段（コンテナ側）からアイテムが減る操作のみ対象（ラージチェスト含む）
+        val slot = com.hacklab.minecraft.notoriety.ownership.ContainerAccess.removedTopSlot(event) ?: return
+        val location = com.hacklab.minecraft.notoriety.ownership.ContainerAccess
+            .resolveLocation(event.view.topInventory.holder, slot) ?: return
 
         val data = playerManager.getPlayer(player) ?: return
 
         // 青色プレイヤーは犯罪にならない（灰色・赤色のみ対象）
         if (data.getNameColor() == NameColor.BLUE) return
-
-        val location = holder.block.location
 
         // 所有権があるブロックはOwnershipListenerで処理
         if (ownershipService.isProtected(location)) return
@@ -410,6 +408,9 @@ class VillagerListener(
         // このベッドに紐づいている村人を探す
         val affectedVillager = findVillagerWithBed(block.location) ?: return
 
+        // 犯罪モードOFFなら破壊を取り消して注意
+        if (notorietyService.blockIfCrimePrevented(player, event)) return
+
         // 村人が叫ぶ
         villagerService.shoutCrime(affectedVillager, player.name, "destroy_bed")
 
@@ -443,6 +444,9 @@ class VillagerListener(
 
         // この職業ブロックに紐づいている村人を探す
         val affectedVillager = findVillagerWithWorkstation(block.location) ?: return
+
+        // 犯罪モードOFFなら破壊を取り消して注意
+        if (notorietyService.blockIfCrimePrevented(player, event)) return
 
         // 村人が叫ぶ
         villagerService.shoutCrime(affectedVillager, player.name, "destroy_workstation")
@@ -654,7 +658,7 @@ class VillagerListener(
         val golem = event.entity as? IronGolem ?: return
 
         // 領地内でのみ強化
-        if (!territoryService.isInTerritory(golem.location)) return
+        if (territoryService?.isInTerritory(golem.location) != true) return
 
         // 1tick遅らせて強化（スポーン直後は属性が正しく設定されないことがあるため）
         val plugin = Bukkit.getPluginManager().getPlugin("Notoriety") ?: return
