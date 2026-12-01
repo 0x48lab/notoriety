@@ -38,8 +38,13 @@ class StatusCommand(private val plugin: Notoriety) : SubCommand {
             val minutes = (data.criminalSecondsRemaining + 59) / 60
             sender.sendMessage("犯罪者タイマー: 残り約${minutes}分（オンライン中のみ減少。この間は灰）")
         }
-        val crimeMode = if (data.crimeModeEnabled) "ON（犯罪を許可・ペナルティあり）" else "OFF（犯罪行為は取り消されます）"
-        sender.sendMessage("犯罪モード: $crimeMode")
+        // 犯罪モードは本人の安全装置なので、本人と管理者にだけ表示する
+        // （他人に見えると「OFF の相手は反撃してこない」と標的選びに使われるため）
+        val isSelf = (sender as? Player)?.uniqueId == target
+        if (isSelf || sender.hasPermission("notoriety.admin")) {
+            val crimeMode = if (data.crimeModeEnabled) "ON（犯罪を許可・ペナルティあり）" else "OFF（犯罪行為は取り消されます）"
+            sender.sendMessage("犯罪モード: $crimeMode")
+        }
 
         return true
     }

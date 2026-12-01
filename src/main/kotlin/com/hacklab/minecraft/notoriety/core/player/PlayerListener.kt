@@ -43,6 +43,15 @@ class PlayerListener(
         }
     }
 
+    /**
+     * ログイン時に犯罪モード（ON/OFF）を通知
+     * データロード（LOWEST）と他プラグインの参加メッセージの後に出すため MONITOR
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onPlayerJoinNotifyCrimeMode(event: PlayerJoinEvent) {
+        notorietyService?.notifyCrimeModeOnJoin(event.player)
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPlayerQuit(event: PlayerQuitEvent) {
         val player = event.player

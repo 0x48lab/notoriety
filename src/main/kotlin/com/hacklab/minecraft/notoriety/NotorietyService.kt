@@ -291,6 +291,30 @@ class NotorietyService(
         )
     }
 
+    /**
+     * 犯罪モードの状態を返す（スコアボード表示用）
+     * @return true=ON, false=OFF, null=犯罪防止が無効 or データ未ロード
+     */
+    fun getCrimeModeState(playerUuid: UUID): Boolean? {
+        if (!configManager.isCrimePreventionEnabled()) return null
+        return playerManager.getPlayer(playerUuid)?.crimeModeEnabled
+    }
+
+    /**
+     * ログイン時に現在の犯罪モードを知らせる（犯罪防止が無効なら何もしない）
+     */
+    fun notifyCrimeModeOnJoin(player: Player) {
+        val enabled = getCrimeModeState(player.uniqueId) ?: return
+        val message = if (enabled) {
+            i18nManager.get(player.uniqueId, "crime_mode.join_on",
+                "⚔ Crime mode: ON - attacking/stealing is a crime and is penalized. Use /noty crime off to prevent it.")
+        } else {
+            i18nManager.get(player.uniqueId, "crime_mode.join_off",
+                "🛡 Crime mode: OFF - actions that would be crimes are cancelled. Use /noty crime on to allow them.")
+        }
+        player.sendMessage(message)
+    }
+
     // ========== 善行処理 ==========
 
     /**

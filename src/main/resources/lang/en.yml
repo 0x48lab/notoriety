@@ -392,6 +392,8 @@ crime_mode:
   disabled: "🛡 Crime mode OFF: actions that would be crimes are now prevented."
   status_on: "Crime mode: ON (crimes allowed, penalties apply)"
   status_off: "Crime mode: OFF (crimes are prevented)"
+  join_on: "⚔ Crime mode: ON - attacking/stealing is a crime and is penalized (/noty crime off to prevent)"
+  join_off: "🛡 Crime mode: OFF - actions that would be crimes are cancelled (/noty crime on to allow)"
 
 self_defense:
   exempt: "🛡 Self-defense: %s attacked you first, so this is not a crime / PK"

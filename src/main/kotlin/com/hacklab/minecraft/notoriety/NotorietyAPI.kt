@@ -36,6 +36,8 @@ interface NotorietyAPI {
     fun getCriminalSecondsRemaining(player: UUID): Int
     /** 犯罪防止中（犯罪モードOFF）か。true の間、犯罪行為は取り消すべき */
     fun isCrimeBlocked(player: UUID): Boolean
+    /** 犯罪モードの状態（true=ON, false=OFF, null=犯罪防止が無効 or 未ロード）。表示用 */
+    fun getCrimeModeState(player: UUID): Boolean?
 
     // === 所有権操作 ===
     fun getBlockOwner(location: Location): UUID?

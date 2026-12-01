@@ -392,6 +392,8 @@ crime_mode:
   disabled: "🛡 犯罪モード OFF: 犯罪にあたる行動は未然に取り消されます。"
   status_on: "犯罪モード: ON（犯罪を許可・ペナルティあり）"
   status_off: "犯罪モード: OFF（犯罪行為は取り消されます）"
+  join_on: "⚔ 犯罪モード: ON — 攻撃・窃盗などは犯罪になり、ペナルティがあります（/noty crime off で防止）"
+  join_off: "🛡 犯罪モード: OFF — 犯罪にあたる行動は取り消されます（/noty crime on で許可）"
 
 self_defense:
   exempt: "🛡 正当防衛: %s が先に攻撃してきたため、犯罪・PKになりません"
