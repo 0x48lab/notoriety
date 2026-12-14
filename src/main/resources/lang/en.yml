@@ -83,6 +83,7 @@ message:
   invalid_amount: "Invalid amount"
   trade_refused: "The villager refused to trade"
   discount_applied: "(%d%% discount applied)"
+  safe_login: "You were stuck in blocks and have been moved to a safe spot"
 
 # Crime notification messages
 notification:

@@ -83,6 +83,7 @@ message:
   invalid_amount: "無効な金額です"
   trade_refused: "村人は取引を拒否しました"
   discount_applied: "(%d%%割引が適用されました)"
+  safe_login: "埋まっていたため安全な場所へ移動しました"
 
 # Crime notification messages
 notification:
