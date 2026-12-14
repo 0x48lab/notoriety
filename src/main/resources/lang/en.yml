@@ -83,6 +83,7 @@ message:
   invalid_amount: "Invalid amount"
   trade_refused: "The villager refused to trade"
   discount_applied: "(%d%% discount applied)"
+  safe_login: "You were stuck in blocks and have been moved to a safe spot"
 
 # Crime notification messages
 notification:
@@ -241,6 +242,7 @@ territory:
   release_usage: "Usage: /guild territory release [number|all]"
   release_not_in_territory: "You are not standing in your guild's territory"
   protected_item_frame: "You cannot interact with item frames in %s's territory"
+  protected_entity: "You cannot break this in %s's territory"
   protected_sign: "You cannot edit signs in %s's territory"
 
   # Inspect integration

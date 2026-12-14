@@ -83,6 +83,7 @@ message:
   invalid_amount: "無効な金額です"
   trade_refused: "村人は取引を拒否しました"
   discount_applied: "(%d%%割引が適用されました)"
+  safe_login: "埋まっていたため安全な場所へ移動しました"
 
 # Crime notification messages
 notification:
@@ -241,6 +242,7 @@ territory:
   release_usage: "使用法: /guild territory release [番号|all]"
   release_not_in_territory: "現在地はギルドの領地ではありません"
   protected_item_frame: "%sの領地内のアイテムフレームは操作できません"
+  protected_entity: "%sの領地内のものは壊せません"
   protected_sign: "%sの領地内の看板は編集できません"
 
   # Inspect integration

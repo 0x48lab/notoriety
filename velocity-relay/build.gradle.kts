@@ -13,8 +13,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
-    kapt("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    compileOnly("com.velocitypowered:velocity-api:4.3.1")
+    kapt("com.velocitypowered:velocity-api:4.3.1")
     implementation(kotlin("stdlib"))
 }
 
@@ -28,5 +28,5 @@ tasks.build {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
 }

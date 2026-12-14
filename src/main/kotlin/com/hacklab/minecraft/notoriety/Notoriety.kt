@@ -482,6 +482,10 @@ class Notoriety : JavaPlugin() {
             ),
             this
         )
+        pm.registerEvents(
+            com.hacklab.minecraft.notoriety.core.player.SafeLoginListener(this, i18nManager),
+            this
+        )
     }
 
     private fun registerNotorietyListeners() {
