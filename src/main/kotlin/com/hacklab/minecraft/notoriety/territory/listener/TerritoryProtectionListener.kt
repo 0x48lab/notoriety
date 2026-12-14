@@ -5,7 +5,10 @@ import com.hacklab.minecraft.notoriety.guild.service.GuildService
 import com.hacklab.minecraft.notoriety.territory.beacon.BeaconManager
 import com.hacklab.minecraft.notoriety.territory.service.TerritoryService
 import org.bukkit.GameMode
+import io.papermc.paper.event.entity.EntityBreakByEntityEvent
+import org.bukkit.entity.Cushion
 import org.bukkit.entity.ItemFrame
+import org.bukkit.entity.Projectile
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -232,6 +235,32 @@ class TerritoryProtectionListener(
             val guildName = guildService.getGuild(territory.guildId)?.name ?: "Unknown"
             i18n.sendError(player, "territory.protected_item_frame",
                 "You cannot interact with item frames in %s's territory", guildName)
+            event.isCancelled = true
+        }
+    }
+
+    /**
+     * クッション（26.3 で追加された設置型エンティティ）の破壊保護
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onCushionBreak(event: EntityBreakByEntityEvent) {
+        val entity = event.entity as? Cushion ?: return
+        val player = when (val remover = event.remover) {
+            is Player -> remover
+            is Projectile -> remover.shooter as? Player
+            else -> null
+        } ?: return
+
+        // クリエイティブモードは除外
+        if (player.gameMode == GameMode.CREATIVE) return
+
+        val location = entity.location
+        val territory = territoryService.getTerritoryAt(location) ?: return
+
+        if (!territoryService.canAccessAt(location, player.uniqueId)) {
+            val guildName = guildService.getGuild(territory.guildId)?.name ?: "Unknown"
+            i18n.sendError(player, "territory.protected_entity",
+                "You cannot break this in %s's territory", guildName)
             event.isCancelled = true
         }
     }

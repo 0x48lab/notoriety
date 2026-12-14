@@ -504,12 +504,7 @@ class VillagerListener(
             }
     }
 
-    /**
-     * ベッドかどうか判定
-     */
-    private fun isBed(material: Material): Boolean {
-        return material.name.endsWith("_BED")
-    }
+    private fun isBed(material: Material): Boolean = VillageBlocks.isBed(material)
 
     // 強化ゴーレムがプレイヤーから攻撃を受けた時
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -683,24 +678,5 @@ class VillagerListener(
         )
     }
 
-    private fun isFurniture(material: Material): Boolean {
-        return material in listOf(
-            // ベッド
-            Material.WHITE_BED, Material.ORANGE_BED, Material.MAGENTA_BED,
-            Material.LIGHT_BLUE_BED, Material.YELLOW_BED, Material.LIME_BED,
-            Material.PINK_BED, Material.GRAY_BED, Material.LIGHT_GRAY_BED,
-            Material.CYAN_BED, Material.PURPLE_BED, Material.BLUE_BED,
-            Material.BROWN_BED, Material.GREEN_BED, Material.RED_BED, Material.BLACK_BED,
-            // 作業台・テーブル系
-            Material.CRAFTING_TABLE, Material.CARTOGRAPHY_TABLE, Material.FLETCHING_TABLE,
-            Material.SMITHING_TABLE, Material.LOOM, Material.STONECUTTER, Material.GRINDSTONE,
-            // かまど系
-            Material.FURNACE, Material.BLAST_FURNACE, Material.SMOKER,
-            // その他家具
-            Material.ANVIL, Material.CHIPPED_ANVIL, Material.DAMAGED_ANVIL,
-            Material.BREWING_STAND, Material.ENCHANTING_TABLE, Material.LECTERN,
-            Material.BELL, Material.CAMPFIRE, Material.SOUL_CAMPFIRE,
-            Material.CAULDRON, Material.COMPOSTER, Material.BEEHIVE, Material.BEE_NEST
-        )
-    }
+    private fun isFurniture(material: Material): Boolean = VillageBlocks.isFurniture(material)
 }

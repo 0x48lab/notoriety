@@ -13,6 +13,7 @@ import org.bukkit.block.Block
 import org.bukkit.block.ChiseledBookshelf
 import org.bukkit.block.Container
 import org.bukkit.block.Jukebox
+import org.bukkit.block.Shelf
 import org.bukkit.entity.AbstractHorse
 import org.bukkit.entity.Player
 import org.bukkit.entity.Tameable
@@ -202,7 +203,7 @@ class OwnershipListener(
     fun onTakeLecternBook(event: PlayerTakeLecternBookEvent) {
         val player = event.player
         if (player.gameMode == GameMode.CREATIVE) return
-        val location = event.lectern.block.location
+        val location = event.lectern?.block?.location ?: return
         val owner = ownershipService.getOwner(location) ?: return
         handleTakeAttempt(player, owner, location, blockKey(location), event)
     }
@@ -239,6 +240,8 @@ class OwnershipListener(
                 slot in 0 until shelf.inventory.size && shelf.inventory.getItem(slot)?.type?.isAir == false
             }
             type == Material.JUKEBOX -> (block.state as? Jukebox)?.hasRecord() == true
+            // 棚（右クリックで手持ちと入れ替わる。どの段かは API で取れないため、中身があれば取り出しとみなす）
+            block.state is Shelf -> (block.state as Shelf).inventory.contents.any { it != null && !it.type.isAir }
             Tag.FLOWER_POTS.isTagged(type) && type != Material.FLOWER_POT -> true
             else -> false
         }
