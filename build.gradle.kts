@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.hacklab.minecraft"
-version = "0.5.8"
+version = "0.6.0"
 
 repositories {
     mavenCentral()
